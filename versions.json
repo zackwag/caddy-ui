@@ -49,6 +49,7 @@
     },
     "edge": {
       "backend": [
+        "edge-cd36972",
         "edge-173ec57",
         "edge-07646e6",
         "edge-3e3e696",
@@ -67,10 +68,10 @@
         "edge-96516f4",
         "edge-15cbad9",
         "edge-1f9bc78",
-        "edge-4eabfbb",
-        "edge-2f39645"
+        "edge-4eabfbb"
       ],
       "frontend": [
+        "edge-cd36972",
         "edge-ccec178",
         "edge-a894b38",
         "edge-07646e6",
@@ -89,8 +90,7 @@
         "edge-4eabfbb",
         "edge-2f39645",
         "edge-5513f7f",
-        "edge-5f0610a",
-        "edge-f36c84b"
+        "edge-5f0610a"
       ]
     },
     "beta": {
