@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.10.1](https://github.com/zackwag/caddy-ui/compare/v3.10.0...v3.10.1) (2026-12-02)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump @codemirror/commands from 6.11.1 to 6.11.2 in /src/frontend ([#602](https://github.com/zackwag/caddy-ui/issues/602)) ([62ff309](https://github.com/zackwag/caddy-ui/commit/62ff3091e65c5eadefd3146180ca9f6846d2dbe3))
+* **deps:** bump @codemirror/commands in /src/frontend ([62ff309](https://github.com/zackwag/caddy-ui/commit/62ff3091e65c5eadefd3146180ca9f6846d2dbe3))
+* **deps:** bump @codemirror/search from 6.7.2 to 6.7.3 in /src/frontend ([#607](https://github.com/zackwag/caddy-ui/issues/607)) ([a894b38](https://github.com/zackwag/caddy-ui/commit/a894b388223187b5cdcb61cbc2dc9c9896f1c5d7))
+* **deps:** bump @codemirror/search in /src/frontend ([a894b38](https://github.com/zackwag/caddy-ui/commit/a894b388223187b5cdcb61cbc2dc9c9896f1c5d7))
+* **deps:** bump i18next from 27.2.3 to 27.2.10 in /src/frontend ([#598](https://github.com/zackwag/caddy-ui/issues/598)) ([0628759](https://github.com/zackwag/caddy-ui/commit/062875900b7db01ded2057b425c0e58be79a8080))
+* **deps:** bump react-router-dom from 7.18.6 to 7.18.7 in /src/frontend ([#606](https://github.com/zackwag/caddy-ui/issues/606)) ([e78cd0d](https://github.com/zackwag/caddy-ui/commit/e78cd0d461967400daaaebca0fb2098f64524e00))
+* **deps:** bump react-router-dom in /src/frontend ([e78cd0d](https://github.com/zackwag/caddy-ui/commit/e78cd0d461967400daaaebca0fb2098f64524e00))
+
 ## [3.10.0](https://github.com/zackwag/caddy-ui/compare/v3.9.1...v3.10.0) (2026-11-28)
 
 
