@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.11.0](https://github.com/zackwag/caddy-ui/compare/v3.10.1...v3.11.0) (2026-12-03)
+
+
+### Features
+
+* add linux/arm64 Docker image support ([#611](https://github.com/zackwag/caddy-ui/issues/611)) ([ec5171e](https://github.com/zackwag/caddy-ui/commit/ec5171e03986f36b0d76f14bb5566f4b2c3da68d))
+* add linux/arm64 Docker image support ([#612](https://github.com/zackwag/caddy-ui/issues/612)) ([ec5171e](https://github.com/zackwag/caddy-ui/commit/ec5171e03986f36b0d76f14bb5566f4b2c3da68d))
+
 ## [3.10.1](https://github.com/zackwag/caddy-ui/compare/v3.10.0...v3.10.1) (2026-12-02)
 
 
