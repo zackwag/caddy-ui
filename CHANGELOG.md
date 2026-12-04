@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.11.1](https://github.com/zackwag/caddy-ui/compare/v3.11.0...v3.11.1) (2026-12-04)
+
+
+### Features
+
+* add Simplified Chinese (zh-cn) UI translation catalog ([#615](https://github.com/zackwag/caddy-ui/issues/615)) ([6e0cd5f](https://github.com/zackwag/caddy-ui/commit/6e0cd5fe33a6b990329af4e4d0190c27adc54934))
+
+
+### Miscellaneous Chores
+
+* release as 3.11.1 ([#619](https://github.com/zackwag/caddy-ui/issues/619)) ([0ebaae7](https://github.com/zackwag/caddy-ui/commit/0ebaae718a4ae1c7b1f8ac5ea80dfff98e9ba776))
+
 ## [3.11.0](https://github.com/zackwag/caddy-ui/compare/v3.10.1...v3.11.0) (2026-12-03)
 
 
