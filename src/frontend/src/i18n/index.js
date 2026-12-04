@@ -16,7 +16,17 @@ export const availableLocales = [
         .filter(Boolean),
 ];
 
+// zh-cn renders through CLDR as "Chinese (China)", which reads as a region
+// rather than a script. Chinese exists in Simplified and Traditional forms,
+// so label the catalog explicitly.
+const LANGUAGE_NAME_OVERRIDES = {
+    'zh-cn': '中文（简体）',
+};
+
 export function languageName(locale) {
+    if (Object.hasOwn(LANGUAGE_NAME_OVERRIDES, locale)) {
+        return LANGUAGE_NAME_OVERRIDES[locale];
+    }
     try {
         return new Intl.DisplayNames([locale], { type: 'language' }).of(locale);
     } catch {
