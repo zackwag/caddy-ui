@@ -1,0 +1,73 @@
+name: Release As
+
+# Pins the version the open release-please PR will cut. release-please only
+# honors a `Release-As:` footer on a commit in main, and main is protected, so
+# this opens a PR with an empty commit carrying that footer. Squash merges use
+# the commit messages as the body, so the footer survives the merge.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release instead of the computed one (e.g. 3.11.1).'
+        required: true
+        type: string
+      release_pr:
+        description: 'Number of the open release-please PR (e.g. 616).'
+        required: true
+        type: number
+
+permissions: {}
+
+concurrency: release-as
+
+jobs:
+  release-as:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          # A PAT, so the opened PR triggers the required checks.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+
+      - name: Open the Release-As PR
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          RELEASE_PR: ${{ inputs.release_pr }}
+        run: |
+          set -euo pipefail
+
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::\"$VERSION\" is not a semantic version."
+            exit 1
+          fi
+
+          pr=$(gh pr view "$RELEASE_PR" --json state,headRefName,title)
+          if [ "$(jq -r .state <<<"$pr")" != OPEN ] || [[ "$(jq -r .headRefName <<<"$pr")" != release-please--* ]]; then
+            echo "::error::#$RELEASE_PR is not an open release-please PR."
+            exit 1
+          fi
+          computed=$(jq -r '.title | split(" ") | last' <<<"$pr")
+          if [ "$computed" = "$VERSION" ]; then
+            echo "::error::#$RELEASE_PR already releases $VERSION."
+            exit 1
+          fi
+
+          current=$(jq -r '."."' .release-please-manifest.json)
+          if [ "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -1)" = "$current" ]; then
+            echo "::error::$VERSION must be newer than the current release, $current."
+            exit 1
+          fi
+
+          branch="release-as/$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit --allow-empty -m "chore: release as $VERSION" -m "Release-As: $VERSION"
+          git push origin "$branch"
+
+          gh pr create --base main --head "$branch" \
+            --title "chore: release as $VERSION" \
+            --body "Pins #$RELEASE_PR to \`$VERSION\` instead of the computed \`$computed\`. Once this merges, release-please regenerates #$RELEASE_PR from the \`Release-As: $VERSION\` footer."
