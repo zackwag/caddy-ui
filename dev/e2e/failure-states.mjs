@@ -141,3 +141,19 @@ test('Escape keeps a new instance form that has unsaved input', { timeout: 90000
     await page.keyboard.press('Escape');
     await modal.waitFor({ state: 'detached' });
 });
+
+test('dashboard leads to the failing upstream and its probe perspective', { timeout: 90000 }, async t => {
+    const { origin, page } = await setup(t, { routeChecks: false });
+    await mockRoutes(page);
+    await page.route('**/api/status', route => json(route, { online: true, upstreamsTotal: 2, upstreamsOnline: 1 }));
+    await page.route('**/api/health/uptime', route => json(route, {
+        'a:1': { currentlyOnline: true, total: 1 },
+        'b:2': { currentlyOnline: false, total: 1, lastFailure: 'TCP from caddy-ui: ECONNREFUSED' },
+    }));
+    await page.goto(origin);
+    const card = page.getByTitle(/active health result/);
+    await card.getByText('1/2').waitFor();
+    await card.click();
+    const row = page.getByRole('row').filter({ hasText: 'app.example.com' });
+    await row.getByTitle(/b:2.*TCP from caddy-ui: ECONNREFUSED/).waitFor();
+});

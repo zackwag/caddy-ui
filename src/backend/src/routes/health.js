@@ -12,7 +12,7 @@ const router = Router();
 // browsers poll this can't skew the uptime percentages.
 router.get('/', async (req, res) => {
     const { checks, checkedAt } = await getUpstreamChecks(req.instance.adminUrl);
-    res.json(checks.map(({ domain, upstream, server, online }) => ({ domain, upstream, server, online, checkedAt: checkedAt.toISOString() })));
+    res.json(checks.map(({ domain, upstream, server, online, source, failure }) => ({ domain, upstream, server, online, source, failure, checkedAt: checkedAt.toISOString() })));
 });
 
 // GET /api/health/uptime[?kind=route] -- uptime stats per upstream, or per

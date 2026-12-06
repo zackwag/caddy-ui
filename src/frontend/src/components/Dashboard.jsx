@@ -80,7 +80,7 @@ export default function Dashboard({ status, toast }) {
                         </div>
                         <div className="stat-label">{t("dashboard.certificateManagement")}</div>
                     </div>
-                    <div className="card card-clickable" onClick={() => navigate("/routes")}>
+                    <div className="card card-clickable" title={t("dashboard.upstreamCheckSource")} onClick={() => navigate("/routes")}>
                         <div className="card-title">{t("dashboard.upstreams")}</div>
                         <div className="stat-val" style={{ color: !upstreamsKnown ? "var(--text)" : upstreamsOffline > 0 ? "var(--danger)" : "var(--accent)" }}>
                             {upstreamsKnown ? `${status.upstreamsOnline}/${status.upstreamsTotal}` : "—"}

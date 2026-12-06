@@ -319,6 +319,7 @@ export default {
         enabled: 'ENABLED',
         certificateManagement: 'Certificate management',
         upstreams: 'Upstreams',
+        upstreamCheckSource: 'Uses Caddy’s active health result when available for a single handler. Other targets are checked from the UI backend. See Routes for failure details.',
         offlineCount_one: '{{count}} offline',
         offlineCount_other: '{{count}} offline',
         allOnline: 'All online',

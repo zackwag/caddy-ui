@@ -101,11 +101,13 @@ export function getRouteStatus(route, { uptime, routeUptime, routeChecks, exclud
     const stats = (checkHost ? routeUptime[checkHost] : uptime[upstreams[0]]) || null;
     const upstreamState = upstreamsStatus(upstreams, uptime);
     const status = !checkHost ? upstreamState : !stats ? 'unknown' : stats.currentlyOnline ? 'online' : 'offline';
+    const failedUpstream = upstreams.find(dial => uptime[dial]?.currentlyOnline === false && uptime[dial].lastFailure);
+    const failure = checkHost ? stats?.lastFailure : failedUpstream && `${failedUpstream} — ${uptime[failedUpstream].lastFailure}`;
     return {
         upstreams, probeHost, excluded, checkHost, stats, upstreamState, status,
         // Route checks run every 5 minutes, so don't wait for a second one
         pct: stats && stats.total > (checkHost ? 0 : 1) ? stats.pct : null,
-        failure: checkHost && status === 'offline' ? stats.lastFailure || null : null,
+        failure: status === 'offline' || status === 'partial' ? failure || null : null,
         history: checkHost ? { route: checkHost } : upstreams.length ? { upstream: upstreams[0] } : null,
     };
 }

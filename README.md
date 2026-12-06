@@ -545,7 +545,7 @@ See the [API reference](https://zackwag.github.io/caddy-ui/api.html) for endpoin
 | `DELETE` | `/api/routes/:id` | Remove a route and its Caddyfile block |
 | `GET` | `/api/route-notes` | Read all route notes |
 | `PUT` | `/api/route-notes/:domain` | Set or clear a route note |
-| `GET` | `/api/health` | Live upstream check via Caddy pool API with TCP fallback (not recorded in uptime history) |
+| `GET` | `/api/health` | Live upstream observations with check source and latest failure detail (not recorded by this request) |
 | `GET` | `/api/health/uptime` | Uptime stats per upstream from persisted history, sampled every 30 seconds by the backend |
 | `GET` | `/api/health/history` | Raw timestamped checks for one upstream, for the route status history view |
 | `GET` | `/api/tls` | List all certificates with expiry and status |
