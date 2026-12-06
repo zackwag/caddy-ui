@@ -66,6 +66,12 @@ describe('route status', () => {
         expect(status(proxy('app.example', 'a', 'b'), { online }).status).toBe(expected);
     });
 
+    it('identifies the failing target on a partially available route', () => {
+        const uptime = { b: stats({ currentlyOnline: false, lastFailure: 'TCP from caddy-ui: ECONNREFUSED' }) };
+        expect(status(proxy('app.example', 'a', 'b'), { online: { a: true }, uptime }))
+            .toMatchObject({ status: 'partial', failure: 'b — TCP from caddy-ui: ECONNREFUSED' });
+    });
+
     it('has nothing to check without an upstream', () => {
         expect(status({ match: [{ host: ['files.example'] }], handle: [{ handler: 'file_server' }] }))
             .toMatchObject({ status: 'none', history: null, pct: null });

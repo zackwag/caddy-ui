@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
 import logger from '../src/logger.js';
 import { checkInstanceUpstreams, extractUpstreamTargets, getHost, isUpstreamOnline, resultsByUpstream } from '../src/upstreamChecks.js';
 
-const { caddyUpstreamPool } = vi.hoisted(() => ({ caddyUpstreamPool: vi.fn() }));
-vi.mock('../src/caddy.js', async importOriginal => ({ ...await importOriginal(), caddyUpstreamPool }));
+const { caddyMetrics, caddyUpstreamPool } = vi.hoisted(() => ({ caddyMetrics: vi.fn(), caddyUpstreamPool: vi.fn() }));
+vi.mock('../src/caddy.js', async importOriginal => ({ ...await importOriginal(), caddyMetrics, caddyUpstreamPool }));
 
 // The addresses a route proxies to
 const dials = route => extractUpstreamTargets(route).map(target => target.dial);
@@ -205,4 +207,51 @@ describe('checkInstanceUpstreams', () => {
         warn.mockRestore();
         info.mockRestore();
     });
+});
+
+describe('health check perspective', () => {
+    function serverConfig(dial, active) {
+        return { srv0: { routes: [{ handle: [{
+            handler: 'reverse_proxy', health_checks: { active }, upstreams: [{ dial }],
+        }] }] } };
+    }
+
+    it('reports Caddy reaching a target that the UI backend cannot dial', async () => {
+        const dial = '127.0.0.1:1';
+        caddyMetrics.mockResolvedValue(`caddy_reverse_proxy_upstreams_healthy{upstream="${dial}"} 1`);
+        const rows = await checkInstanceUpstreams('http://test', serverConfig(dial, { uri: '/ready' }));
+        expect(rows).toMatchObject([{ online: true, source: 'caddy-active' }]);
+    });
+
+    it('reports an unhealthy application even when the backend can open the TCP port', async () => {
+        const server = createServer(socket => socket.end()).listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        try {
+            const dial = `127.0.0.1:${server.address().port}`;
+            caddyMetrics.mockResolvedValue(`caddy_reverse_proxy_upstreams_healthy{upstream="${dial}"} 0`);
+            const rows = await checkInstanceUpstreams('http://test', serverConfig(dial, { port: 8080 }));
+            expect(rows).toMatchObject([{ online: false, source: 'caddy-active' }]);
+            expect(resultsByUpstream(rows)[0].failure).toContain('Caddy');
+        } finally {
+            await new Promise(resolve => server.close(resolve));
+        }
+    });
+
+    it.each(['missing sample', 'metrics unavailable', 'inactive policy', 'shared with error handler'])(
+        'keeps TCP failure diagnostics for %s', async reason => {
+            const dial = '127.0.0.1:1';
+            const config = serverConfig(dial, reason === 'inactive policy' ? { interval: '10s' } : { uri: '/ready' });
+            caddyMetrics.mockReset().mockResolvedValue(`caddy_reverse_proxy_upstreams_healthy{upstream="${dial}"} 1`);
+            if (reason === 'missing sample') {
+                caddyMetrics.mockResolvedValue('caddy_reverse_proxy_upstreams_healthy{upstream="another:80"} 1');
+            } else if (reason === 'metrics unavailable') {
+                caddyMetrics.mockRejectedValue(new Error('metrics unavailable'));
+            } else if (reason === 'shared with error handler') {
+                config.srv0.errors = { routes: serverConfig(dial).srv0.routes };
+            }
+            const rows = await checkInstanceUpstreams('http://test', config);
+            expect(rows).toMatchObject([{ online: false, source: 'backend-tcp', failure: 'TCP from caddy-ui: ECONNREFUSED' }]);
+            expect(resultsByUpstream(rows)[0].failure).toBe(rows[0].failure);
+            expect(caddyMetrics).toHaveBeenCalledTimes(['inactive policy', 'shared with error handler'].includes(reason) ? 0 : 1);
+        });
 });

@@ -16,7 +16,7 @@ flowchart LR
 
     FE -->|"/api/*"| BE
     BE -->|"Admin API"| CA
-    BE -->|"upstream TCP checks + passive health pool"| CA
+    BE -->|"active health metrics + passive health pool"| CA
     BE -->|"Prometheus metrics"| CA
     BE -->|"/adapt validation"| CA
     BE -->|"/pki/ca/local"| CA
