@@ -134,15 +134,104 @@ export function renderTemplate(template, data) {
         .join('\n').replace(PLACEHOLDER, (_, name) => value(name));
 }
 
-// The alert for `event`, given its variables.
-export function renderNotification(event, data = {}) {
+// Longest template accepted, in characters. Providers limit what they display
+// further; this only keeps stored configuration a sane size.
+export const TEMPLATE_LIMITS = { title: 256, message: 4096 };
+
+// Why one field of a saved override can't be used, or null when it can.
+function fieldProblem(definition, field, value) {
+    if (field === 'priority') {
+        return PRIORITIES.includes(value) ? null : { reason: 'invalidPriority' };
+    }
+    if (!Object.hasOwn(TEMPLATE_LIMITS, field)) {
+        return { reason: 'unknownField' };
+    }
+    if (typeof value !== 'string') {
+        return { reason: 'notText' };
+    }
+    if (!value.trim()) {
+        return { reason: 'empty' };
+    }
+    if (value.length > TEMPLATE_LIMITS[field]) {
+        return { reason: 'tooLong', limit: TEMPLATE_LIMITS[field] };
+    }
+    const unknown = [...new Set(templateVariables(value))].filter(name => !definition.variables.includes(name));
+    if (unknown.length) {
+        return { reason: 'unknownVariable', variables: unknown };
+    }
+    // A title is one line, and an optional placeholder would drop all of it
+    if (field === 'title' && (value.includes('\n') || [...value.matchAll(PLACEHOLDER)].some(([, , optional]) => optional))) {
+        return { reason: 'invalidTitle' };
+    }
+    return null;
+}
+
+const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
+
+// Every reason `overrides` can't be saved: `{ event, field?, reason, ... }`.
+// `overrides` maps an event id to its own title, message and priority, each
+// optional; a missing or null field keeps the default.
+export function overrideProblems(overrides) {
+    if (overrides === undefined || overrides === null) {
+        return [];
+    }
+    if (!isObject(overrides)) {
+        return [{ reason: 'invalid' }];
+    }
+    const problems = [];
+    for (const [event, override] of Object.entries(overrides)) {
+        const definition = Object.hasOwn(NOTIFICATION_EVENTS, event) ? NOTIFICATION_EVENTS[event] : null;
+        if (!definition) {
+            problems.push({ event, reason: 'unknownEvent' });
+            continue;
+        }
+        if (override === null) {
+            continue;
+        }
+        if (!isObject(override)) {
+            problems.push({ event, reason: 'invalid' });
+            continue;
+        }
+        for (const [field, value] of Object.entries(override)) {
+            const problem = value === null ? null : fieldProblem(definition, field, value);
+            if (problem) {
+                problems.push({ event, field, ...problem });
+            }
+        }
+    }
+    return problems;
+}
+
+// The usable part of `overrides`: valid fields only, empty entries dropped.
+export function usableOverrides(overrides) {
+    if (!isObject(overrides)) {
+        return {};
+    }
+    const usable = {};
+    for (const [event, override] of Object.entries(overrides)) {
+        if (!Object.hasOwn(NOTIFICATION_EVENTS, event) || !isObject(override)) {
+            continue;
+        }
+        const fields = Object.fromEntries(Object.entries(override)
+            .filter(([field, value]) => value !== null && !fieldProblem(NOTIFICATION_EVENTS[event], field, value)));
+        if (Object.keys(fields).length) {
+            usable[event] = fields;
+        }
+    }
+    return usable;
+}
+
+// The alert for `event`, given its variables, with the user's `overrides`
+// (as saved in the notification configuration) in place of the defaults.
+export function renderNotification(event, data = {}, overrides = {}) {
     const definition = NOTIFICATION_EVENTS[event];
     if (!definition) {
         throw new Error(`Unknown notification event: ${event}`);
     }
+    const override = Object.hasOwn(overrides, event) ? overrides[event] : {};
     return {
-        title: renderTemplate(definition.title, data),
-        message: renderTemplate(definition.message, data),
-        priority: definition.priority,
+        title: renderTemplate(override.title ?? definition.title, data),
+        message: renderTemplate(override.message ?? definition.message, data),
+        priority: override.priority ?? definition.priority,
     };
 }

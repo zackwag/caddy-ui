@@ -80,3 +80,47 @@ describe('authentication notification configuration', () => {
         expect((await (await fetch(configUrl)).json()).triggers.authentication).toBe(true);
     });
 });
+
+describe('notification overrides', () => {
+    const configUrl = () => testUrl.replace('/test', '/config');
+    const put = async body => {
+        const response = await fetch(configUrl(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        return { status: response.status, body: await response.json() };
+    };
+    const base = { enabled: true, provider: 'ntfy', ntfy: { url: 'http://ntfy/alerts' } };
+
+    it('rejects unusable overrides with the reason for each, and keeps the saved configuration', async () => {
+        await put({ ...base, overrides: { test: { title: 'Saved' } } });
+        const { status, body } = await put({ ...base, overrides: { test: { title: '{rotue}', priority: 'urgent' }, 'upstream.exploded': {} } });
+        expect(status).toBe(400);
+        expect(body.code).toBe('VALIDATION_FAILED');
+        expect(body.errors).toEqual([
+            { event: 'test', field: 'title', reason: 'unknownVariable', variables: ['rotue'] },
+            { event: 'test', field: 'priority', reason: 'invalidPriority' },
+            { event: 'upstream.exploded', reason: 'unknownEvent' },
+        ]);
+        expect((await (await fetch(configUrl())).json()).overrides).toEqual({ test: { title: 'Saved' } });
+    });
+
+    it('saves overrides that survive a restart, and the test notification uses them', async () => {
+        const overrides = { test: { title: 'Hello from caddy/ui', priority: 'high' }, 'route.offline': { message: '{route}: {failure}' } };
+        expect((await put({ ...base, overrides })).body.overrides).toEqual(overrides);
+
+        const { loadNotificationConfig } = await import('../src/notificationConfig.js');
+        expect((await loadNotificationConfig()).overrides).toEqual(overrides);
+
+        await sendTest();
+        expect(sendNotification.mock.calls[0][1]).toEqual({ title: 'Hello from caddy/ui', message: 'Notifications are working correctly.', priority: 'high' });
+    });
+
+    it('resets an override when it is left out', async () => {
+        await put({ ...base, overrides: { test: { title: 'Custom' } } });
+        expect((await put({ ...base, overrides: {} })).body.overrides).toEqual({});
+    });
+
+    it('ignores an unusable stored override instead of failing to load', async () => {
+        await writeFile(process.env.NOTIFICATIONS_CONFIG_PATH, JSON.stringify({ ...base, overrides: { test: { title: 'Kept', message: '{secret}' }, 'gone.event': { title: 'x' } } }));
+        const { loadNotificationConfig } = await import('../src/notificationConfig.js');
+        expect((await loadNotificationConfig()).overrides).toEqual({ test: { title: 'Kept' } });
+    });
+});

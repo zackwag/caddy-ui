@@ -69,7 +69,8 @@ test("the documentation's mdBook themes use the UI's default palettes", () => {
 
 test('the documentation lists every notification event and variable as the backend defines them', () => {
     const markdown = readFileSync(new URL('../docs/src/integrations.md', import.meta.url), 'utf8');
-    const section = markdown.slice(markdown.indexOf('## Notification events'), markdown.indexOf('## Authentication notifications'));
+    const start = markdown.indexOf('## Notification events');
+    const section = markdown.slice(start, markdown.indexOf('\n## ', start));
     const rows = [...section.matchAll(/^\| `([\w.]+)` \| (.*) \|$/gm)].map(([, name, rest]) => [name, rest.split(' | ')]);
     const priority = { low: 'Low', default: 'Normal', high: 'High' };
     const events = Object.fromEntries(rows.filter(([, cells]) => cells.length === 3));

@@ -1,6 +1,8 @@
+import { AppError } from './AppError.js';
 import { createJsonStore } from './jsonFile.js';
 import logger from './logger.js';
 import { PROVIDERS } from './notificationDelivery.js';
+import { overrideProblems, usableOverrides } from './notificationEvents.js';
 
 const CONFIG_PATH = process.env.NOTIFICATIONS_CONFIG_PATH || '/etc/caddy-ui/notifications.json';
 
@@ -24,6 +26,8 @@ const DEFAULT_CONFIG = Object.freeze({
         configurationChange: false,
     },
     debounceMinutes: DEFAULT_DEBOUNCE_MINUTES,
+    // Per-event title, message and priority in place of the defaults
+    overrides: {},
 });
 
 const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -39,6 +43,7 @@ function normalize(input) {
             trigger, typeof value.triggers?.[trigger] === 'boolean' ? value.triggers[trigger] : fallback,
         ])),
         debounceMinutes: Math.min(MAX_DEBOUNCE_MINUTES, Math.max(1, Math.round(Number(value.debounceMinutes)) || DEFAULT_DEBOUNCE_MINUTES)),
+        overrides: usableOverrides(value.overrides),
     };
     for (const name of Object.keys(PROVIDERS)) {
         config[name] = { ...DEFAULT_CONFIG[name], ...(isObject(value[name]) ? value[name] : {}) };
@@ -46,7 +51,17 @@ function normalize(input) {
     return config;
 }
 
-const store = createJsonStore(CONFIG_PATH, { parse: normalize });
+// A stored override that can't be used falls back to the default rather than
+// stopping notifications.
+function parse(stored) {
+    const problems = overrideProblems(stored?.overrides);
+    if (problems.length) {
+        logger.warn('Ignoring invalid notification overrides', { problems });
+    }
+    return normalize(stored);
+}
+
+const store = createJsonStore(CONFIG_PATH, { parse });
 const listeners = new Set();
 
 export function loadNotificationConfig() {
@@ -58,6 +73,10 @@ export function getNotificationConfig() {
 }
 
 export async function saveNotificationConfig(input) {
+    const problems = overrideProblems(input?.overrides);
+    if (problems.length) {
+        throw new AppError('VALIDATION_FAILED', { context: { field: 'overrides', problems } });
+    }
     const config = await store.set(normalize(input));
     logger.info('Notifications config updated', { provider: config.provider, enabled: config.enabled });
     for (const listener of listeners) {

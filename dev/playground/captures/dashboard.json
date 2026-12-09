@@ -1,12 +1,12 @@
 {
   "formatVersion": 1,
   "source": {
-    "commit": "e30800be17934964a49a518ac4f406c045a26513",
+    "commit": "a9a82836a1db34a51c19d708521850630eb9f458",
     "caddyImage": "caddy:2.10.2-alpine"
   },
   "csrfContext": {
     "source": {
-      "commit": "e30800be17934964a49a518ac4f406c045a26513"
+      "commit": "a9a82836a1db34a51c19d708521850630eb9f458"
     },
     "record": {
       "request": {
@@ -18,7 +18,7 @@
         "status": 200,
         "headers": {
           "content-type": "application/json; charset=utf-8",
-          "x-request-id": "a950582a-68c4-437c-8a4b-a464d714eda1"
+          "x-request-id": "2a42595e-fd6a-4439-9a12-2f4692b6cecf"
         },
         "body": {
           "csrfToken": "offline-preview-context"
@@ -57,7 +57,7 @@
               "routeCount": 3,
               "upstreamsOnline": 0,
               "upstreamsTotal": 0,
-              "uptime": "1s",
+              "uptime": "2s",
               "tlsEnabled": true,
               "servers": [
                 {
@@ -87,10 +87,10 @@
             "body": {
               "ok": true,
               "version": "v2.10.2",
-              "uptime": "1s",
-              "uptimeSeconds": 1,
-              "memAlloc": 4.6,
-              "memSys": 18.1,
+              "uptime": "2s",
+              "uptimeSeconds": 2,
+              "memAlloc": 4.5,
+              "memSys": 17.8,
               "lastReload": "2025-01-01T12:00:00.000Z",
               "lastReloadSuccess": true
             }
@@ -161,7 +161,7 @@
               "routeCount": 0,
               "upstreamsOnline": 0,
               "upstreamsTotal": 0,
-              "uptime": "12s",
+              "uptime": "13s",
               "tlsEnabled": true,
               "servers": [],
               "adminUrl": "http://caddy-preview:2019"
@@ -185,9 +185,9 @@
               "version": "v2.10.2",
               "uptime": "13s",
               "uptimeSeconds": 13,
-              "memAlloc": 9.9,
+              "memAlloc": 9.2,
               "memSys": 22.1,
-              "lastReload": "2025-01-01T12:00:07.084Z",
+              "lastReload": "2025-01-01T12:00:07.407Z",
               "lastReloadSuccess": true
             }
           }
@@ -303,6 +303,7 @@
                 "configurationChange": false
               },
               "debounceMinutes": 30,
+              "overrides": {},
               "ntfy": {
                 "url": ""
               },
@@ -358,8 +359,8 @@
               "p95": 0,
               "p99": 0,
               "rps": 0,
-              "uptimeSeconds": 1,
-              "scrapedAt": "2025-01-01T12:00:00.222Z"
+              "uptimeSeconds": 2,
+              "scrapedAt": "2025-01-01T12:00:00.201Z"
             }
           }
         },
@@ -534,8 +535,8 @@
             },
             "body": {
               "lines": [
-                "{\"level\":\"info\",\"ts\":1796828254.8944707,\"logger\":\"http.log.access.log0\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"192.0.2.10\",\"remote_port\":\"33006\",\"client_ip\":\"192.0.2.10\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"caddy-preview:80\",\"uri\":\"/health\",\"headers\":{\"Connection\":[\"keep-alive\"],\"Accept\":[\"*/*\"],\"Accept-Language\":[\"*\"],\"Sec-Fetch-Mode\":[\"cors\"],\"User-Agent\":[\"node\"],\"Accept-Encoding\":[\"gzip, deflate\"]}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.00006003,\"size\":2,\"status\":200,\"resp_headers\":{\"Server\":[\"Caddy\"],\"Content-Type\":[\"text/plain; charset=utf-8\"]}}",
-                "{\"level\":\"error\",\"ts\":1796828254.9018617,\"logger\":\"http.log.access.log0\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"192.0.2.10\",\"remote_port\":\"33020\",\"client_ip\":\"192.0.2.10\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"caddy-preview:80\",\"uri\":\"/error\",\"headers\":{\"Accept-Language\":[\"*\"],\"Sec-Fetch-Mode\":[\"cors\"],\"User-Agent\":[\"node\"],\"Accept-Encoding\":[\"gzip, deflate\"],\"Connection\":[\"keep-alive\"],\"Accept\":[\"*/*\"]}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.000087311,\"size\":21,\"status\":503,\"resp_headers\":{\"Server\":[\"Caddy\"],\"Content-Type\":[\"text/plain; charset=utf-8\"]}}"
+                "{\"level\":\"info\",\"ts\":1796829903.9817271,\"logger\":\"http.log.access.log0\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"192.0.2.10\",\"remote_port\":\"54570\",\"client_ip\":\"192.0.2.10\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"caddy-preview:80\",\"uri\":\"/health\",\"headers\":{\"Sec-Fetch-Mode\":[\"cors\"],\"User-Agent\":[\"node\"],\"Accept-Encoding\":[\"gzip, deflate\"],\"Connection\":[\"keep-alive\"],\"Accept\":[\"*/*\"],\"Accept-Language\":[\"*\"]}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.000062086,\"size\":2,\"status\":200,\"resp_headers\":{\"Server\":[\"Caddy\"],\"Content-Type\":[\"text/plain; charset=utf-8\"]}}",
+                "{\"level\":\"error\",\"ts\":1796829903.9923391,\"logger\":\"http.log.access.log0\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"192.0.2.10\",\"remote_port\":\"54586\",\"client_ip\":\"192.0.2.10\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"caddy-preview:80\",\"uri\":\"/error\",\"headers\":{\"Accept\":[\"*/*\"],\"Accept-Language\":[\"*\"],\"Sec-Fetch-Mode\":[\"cors\"],\"User-Agent\":[\"node\"],\"Accept-Encoding\":[\"gzip, deflate\"],\"Connection\":[\"keep-alive\"]}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.000054584,\"size\":21,\"status\":503,\"resp_headers\":{\"Server\":[\"Caddy\"],\"Content-Type\":[\"text/plain; charset=utf-8\"]}}"
               ],
               "path": "/data/dev-caddy/logs/access.log"
             }
@@ -975,8 +976,8 @@
                 "domain": "preview.internal",
                 "issuer": "internal",
                 "issuerDir": "local",
-                "validFrom": "Dec  9 14:57:35 2026 GMT",
-                "validTo": "Dec 10 02:57:35 2026 GMT",
+                "validFrom": "Dec  9 15:25:04 2026 GMT",
+                "validTo": "Dec 10 03:25:04 2026 GMT",
                 "daysRemaining": 0,
                 "isManaged": false,
                 "isInternal": true,
@@ -1067,12 +1068,12 @@
     },
     {
       "id": "route-history-empty",
-      "clock": 1796828255279,
+      "clock": 1796829904403,
       "requests": [
         {
           "request": {
             "method": "GET",
-            "path": "/health/history?route=preview.home.arpa&since=1796824655279",
+            "path": "/health/history?route=preview.home.arpa&since=1796826304403",
             "body": null
           },
           "response": {
@@ -1091,7 +1092,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/health/history?route=preview.home.arpa&since=1796806655279",
+            "path": "/health/history?route=preview.home.arpa&since=1796808304403",
             "body": null
           },
           "response": {
@@ -1110,7 +1111,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/health/history?route=preview.home.arpa&since=1796741855279",
+            "path": "/health/history?route=preview.home.arpa&since=1796743504403",
             "body": null
           },
           "response": {
@@ -1129,7 +1130,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/health/history?route=preview.home.arpa&since=1796223455279",
+            "path": "/health/history?route=preview.home.arpa&since=1796225104403",
             "body": null
           },
           "response": {
@@ -1214,9 +1215,9 @@
             },
             "body": [
               {
-                "filename": "Caddyfile-2026-12-09T14-57-35-543Z-00000000-0000-4000-8000-000000000052.json",
-                "timestamp": "2025-01-01T12:00:00.857Z",
-                "parent": "Caddyfile-2026-12-09T14-57-34-742Z-00000000-0000-4000-8000-000000000053.json",
+                "filename": "Caddyfile-2026-12-09T15-25-04-686Z-00000000-0000-4000-8000-000000000052.json",
+                "timestamp": "2025-01-01T12:00:00.888Z",
+                "parent": "Caddyfile-2026-12-09T15-25-03-858Z-00000000-0000-4000-8000-000000000053.json",
                 "actor": {
                   "type": "user",
                   "id": "00000000-0000-4000-8000-000000000054",
@@ -1226,9 +1227,9 @@
                 "outcome": "applied"
               },
               {
-                "filename": "Caddyfile-2026-12-09T14-57-34-742Z-00000000-0000-4000-8000-000000000053.json",
-                "timestamp": "2025-01-01T12:00:00.056Z",
-                "parent": "Caddyfile-2026-12-09T14-57-34-577Z-00000000-0000-4000-8000-000000000055.json",
+                "filename": "Caddyfile-2026-12-09T15-25-03-858Z-00000000-0000-4000-8000-000000000053.json",
+                "timestamp": "2025-01-01T12:00:00.060Z",
+                "parent": "Caddyfile-2026-12-09T15-25-03-738Z-00000000-0000-4000-8000-000000000055.json",
                 "actor": {
                   "type": "user",
                   "id": "00000000-0000-4000-8000-000000000054",
@@ -1238,8 +1239,8 @@
                 "outcome": "applied"
               },
               {
-                "filename": "Caddyfile-2026-12-09T14-57-34-577Z-00000000-0000-4000-8000-000000000055.json",
-                "timestamp": "2025-01-01T11:59:59.891Z",
+                "filename": "Caddyfile-2026-12-09T15-25-03-738Z-00000000-0000-4000-8000-000000000055.json",
+                "timestamp": "2025-01-01T11:59:59.940Z",
                 "parent": null,
                 "actor": null,
                 "action": null,
@@ -1251,7 +1252,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/caddyfile/history/Caddyfile-2026-12-09T14-57-35-543Z-00000000-0000-4000-8000-000000000052.json",
+            "path": "/caddyfile/history/Caddyfile-2026-12-09T15-25-04-686Z-00000000-0000-4000-8000-000000000052.json",
             "body": null
           },
           "response": {
@@ -1266,7 +1267,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/caddyfile/history/Caddyfile-2026-12-09T14-57-34-742Z-00000000-0000-4000-8000-000000000053.json",
+            "path": "/caddyfile/history/Caddyfile-2026-12-09T15-25-03-858Z-00000000-0000-4000-8000-000000000053.json",
             "body": null
           },
           "response": {
@@ -1281,7 +1282,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/caddyfile/history/Caddyfile-2026-12-09T14-57-34-577Z-00000000-0000-4000-8000-000000000055.json",
+            "path": "/caddyfile/history/Caddyfile-2026-12-09T15-25-03-738Z-00000000-0000-4000-8000-000000000055.json",
             "body": null
           },
           "response": {
@@ -1414,8 +1415,8 @@
                 "domain": "preview.internal",
                 "issuer": "internal",
                 "issuerDir": "local",
-                "validFrom": "Dec  9 14:57:35 2026 GMT",
-                "validTo": "Dec 10 02:57:35 2026 GMT",
+                "validFrom": "Dec  9 15:25:04 2026 GMT",
+                "validTo": "Dec 10 03:25:04 2026 GMT",
                 "daysRemaining": 0,
                 "isManaged": true,
                 "isInternal": true,
@@ -1543,8 +1544,8 @@
                 "domain": "preview.internal",
                 "issuer": "internal",
                 "issuerDir": "local",
-                "validFrom": "Dec  9 14:57:35 2026 GMT",
-                "validTo": "Dec 10 02:57:35 2026 GMT",
+                "validFrom": "Dec  9 15:25:04 2026 GMT",
+                "validTo": "Dec 10 03:25:04 2026 GMT",
                 "daysRemaining": 0,
                 "isManaged": true,
                 "isInternal": true,
@@ -1576,8 +1577,8 @@
                 "domain": "preview.internal",
                 "issuer": "internal",
                 "issuerDir": "local",
-                "validFrom": "Dec  9 14:57:35 2026 GMT",
-                "validTo": "Dec 10 02:57:35 2026 GMT",
+                "validFrom": "Dec  9 15:25:04 2026 GMT",
+                "validTo": "Dec 10 03:25:04 2026 GMT",
                 "daysRemaining": 0,
                 "isManaged": false,
                 "isInternal": true,

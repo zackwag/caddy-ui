@@ -155,6 +155,22 @@ describe('sendNotification', () => {
         expect(JSON.parse(request.body)).toEqual({ title: 'Alert', message: 'msg', priority: number });
     });
 
+    // How each provider shows the three application priorities; docs/src/integrations.md mirrors this.
+    it.each([
+        ['ntfy', { url: 'http://ntfy/alerts' }, request => request.headers.Priority, ['low', 'default', 'high']],
+        ['discord', { webhookUrl: 'https://discord.example/hook' }, request => JSON.parse(request.body).embeds[0].color, [0x00e5a0, 0x00e5a0, 0xff4d6a]],
+        ['slack', { webhookUrl: 'https://slack.example/hook' }, request => JSON.parse(request.body).text.split(' ')[0], [':white_check_mark:', ':white_check_mark:', ':rotating_light:']],
+        ['pushover', { userKey: 'u', apiToken: 't' }, request => JSON.parse(request.body).priority, [0, 0, 1]],
+        ['gotify', { url: 'https://gotify.example', appToken: 't' }, request => JSON.parse(request.body).priority, [2, 5, 8]],
+        ['custom', { url: 'https://hooks.example' }, request => JSON.parse(request.body).priority, ['low', 'default', 'high']],
+    ])('%s maps low, default and high priority', async (provider, settings, shown, expected) => {
+        const { sendNotification } = await loadNotifications();
+        for (const priority of ['low', 'default', 'high']) {
+            await sendNotification({ provider, [provider]: settings }, { title: 'T', message: 'M', priority });
+        }
+        expect(sendWebhook.mock.calls.map(([, request]) => shown(request))).toEqual(expected);
+    });
+
     it('sends custom webhook with correct structure', async () => {
         const { sendNotification } = await loadNotifications();
         await sendNotification(
