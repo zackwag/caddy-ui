@@ -4,6 +4,10 @@ import logger from './logger.js';
 import { readCaddyMetrics } from './caddyMetrics.js';
 
 const TCP_TIMEOUT_MS = 3000;
+const GAUGE_GAP_MS = 15_000;
+// Allow a sample from the preceding 30s monitor round to bridge one reload.
+const MAX_SAMPLE_AGE_MS = 30_000 + GAUGE_GAP_MS;
+const lastActiveSamples = new Map();
 
 // Admin APIs whose upstream pool couldn't be read on the last check, so the
 // failure is logged once per outage rather than on every check.
@@ -74,15 +78,49 @@ function activeGaugeTargets(servers) {
 async function readActiveHealth(adminUrl, servers) {
     const eligible = activeGaugeTargets(servers);
     const health = new Map();
-    if (eligible.size) {
-        // Metrics are optional. An absent sample is not a healthy observation.
-        const samples = await readCaddyMetrics(adminUrl).catch(() => []);
-        for (const { name, labels, value } of samples) {
-            if (name === 'caddy_reverse_proxy_upstreams_healthy' && eligible.has(labels.upstream) && (value === 0 || value === 1)) {
-                health.set(labels.upstream, value === 1);
+    const now = Date.now();
+    for (const [url, entry] of lastActiveSamples) {
+        if (now - entry.checkedAt > MAX_SAMPLE_AGE_MS) {
+            lastActiveSamples.delete(url);
+        }
+    }
+    if (!eligible.size) {
+        lastActiveSamples.delete(adminUrl);
+        return health;
+    }
+
+    // Give each read its own map so an older scrape finishing after a config
+    // change cannot overwrite a newer observation.
+    const previous = lastActiveSamples.get(adminUrl)?.samples;
+    const current = new Map();
+    const entry = { checkedAt: now, samples: previous };
+    lastActiveSamples.set(adminUrl, entry);
+    let samples;
+    try {
+        samples = await readCaddyMetrics(adminUrl);
+    } catch (err) {
+        entry.samples = current;
+        logger.debug('Caddy upstream metrics unavailable', { adminUrl, error: err.message });
+        return health;
+    }
+    for (const { name, labels, value } of samples) {
+        if (name === 'caddy_reverse_proxy_upstreams_healthy' && eligible.has(labels.upstream) && (value === 0 || value === 1)) {
+            health.set(labels.upstream, value === 1);
+            current.set(labels.upstream, { healthy: value === 1, seenAt: now });
+        }
+    }
+    // Provisioning another reverse_proxy handler clears the gauge until Caddy's next 10s tick.
+    for (const dial of eligible) {
+        const sample = previous?.get(dial);
+        if (sample && !health.has(dial) && now - sample.seenAt <= MAX_SAMPLE_AGE_MS) {
+            const missingSince = sample.missingSince ?? now;
+            if (now - missingSince < GAUGE_GAP_MS) {
+                current.set(dial, { ...sample, missingSince });
+                health.set(dial, sample.healthy);
             }
         }
     }
+    entry.samples = current;
     return health;
 }
 
@@ -131,7 +169,7 @@ function checkTCP(host, port) {
         }
         const timer = setTimeout(() => finish('ETIMEDOUT'), TCP_TIMEOUT_MS);
         socket.once('connect', () => finish(null));
-        socket.once('error', err => finish(err.code || 'TCP_ERROR'));
+        socket.on('error', err => finish(err.code || 'TCP_ERROR'));
     });
 }
 
@@ -178,7 +216,7 @@ export async function checkInstanceUpstreams(adminUrl, servers) {
 
     // Upstreams shared by several routes are dialed once per call
     const dials = new Map();
-    const dial = (upstream, host, port) => {
+    const dialError = (upstream, host, port) => {
         if (!dials.has(upstream)) {
             dials.set(upstream, checkTCP(host, port));
         }
@@ -187,14 +225,14 @@ export async function checkInstanceUpstreams(adminUrl, servers) {
 
     return Promise.all(checks.map(async ({ passive, ...check }) => {
         const active = activeHealth.get(check.upstream);
-        const error = active === undefined ? await dial(check.upstream, check.host, check.port) : null;
+        const error = active === undefined ? await dialError(check.upstream, check.host, check.port) : null;
         const source = active === undefined ? 'backend-tcp' : 'caddy-active';
         const online = isUpstreamOnline(active ?? !error, passive, caddyPool[check.upstream]);
         let failure;
         if (error) {
             failure = `TCP from caddy-ui: ${error}`;
         } else if (active === false) {
-            failure = 'Caddy reported an unhealthy upstream';
+            failure = 'Caddy marked the upstream unhealthy';
         } else if (!online) {
             failure = 'Caddy passive failure threshold reached';
         }

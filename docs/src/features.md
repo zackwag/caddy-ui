@@ -37,11 +37,12 @@ See the [editor](screenshots.md#caddyfile-editor),
 - **Metrics and uptime**
   Follow traffic, latency, and upstream history; enable optional route checks.
   For an upstream reachable only from Caddy (for example, a loopback service
-  in its container), configure Caddy's active health check with `health_uri`
-  and enable metrics. The UI reads Caddy's upstream health gauge for a dial
-  address used by a single handler. If the address is shared by handlers,
-  the gauge is missing, or active checks are off, the UI checks TCP from its
-  own backend. On that path, loopback refers to the UI backend. The Routes
+  in its container), configure Caddy's active health check with `health_uri`.
+  The UI reads Caddy's upstream health gauge for an address used by a single
+  handler. If a reload clears the gauge, the UI reuses a recent observation
+  for up to 15 seconds. If the address is shared, active checks are off, or
+  no recent observation is available, the UI checks TCP from its own backend.
+  On that path, loopback refers to the UI backend. The Routes
   status tooltip shows the latest observed failure, including TCP error codes.
 - **Logs**
   Tail live output, filter by severity or keyword, export logs, and configure

@@ -237,6 +237,28 @@ describe('health check perspective', () => {
         }
     });
 
+    it.each([0, 1])('bridges a reload gap for gauge %i for at most 15s after the first miss', async value => {
+        const dial = '127.0.0.1:1';
+        const config = serverConfig(dial, { uri: '/ready' });
+        const check = () => checkInstanceUpstreams('http://reload', config);
+        const active = { source: 'caddy-active', online: Boolean(value) };
+        const clock = vi.spyOn(Date, 'now');
+        try {
+            clock.mockReturnValue(1000);
+            caddyMetrics.mockResolvedValue(`caddy_reverse_proxy_upstreams_healthy{upstream="${dial}"} ${value}`);
+            expect(await check()).toMatchObject([active]);
+            caddyMetrics.mockResolvedValue('');
+            clock.mockReturnValue(31000);
+            expect(await check()).toMatchObject([active]);
+            clock.mockReturnValue(45999);
+            expect(await check()).toMatchObject([active]);
+            clock.mockReturnValue(46000);
+            expect(await check()).toMatchObject([{ source: 'backend-tcp' }]);
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
     it.each(['missing sample', 'metrics unavailable', 'inactive policy', 'shared with error handler'])(
         'keeps TCP failure diagnostics for %s', async reason => {
             const dial = '127.0.0.1:1';
@@ -249,7 +271,7 @@ describe('health check perspective', () => {
             } else if (reason === 'shared with error handler') {
                 config.srv0.errors = { routes: serverConfig(dial).srv0.routes };
             }
-            const rows = await checkInstanceUpstreams('http://test', config);
+            const rows = await checkInstanceUpstreams('http://fallback', config);
             expect(rows).toMatchObject([{ online: false, source: 'backend-tcp', failure: 'TCP from caddy-ui: ECONNREFUSED' }]);
             expect(resultsByUpstream(rows)[0].failure).toBe(rows[0].failure);
             expect(caddyMetrics).toHaveBeenCalledTimes(['inactive policy', 'shared with error handler'].includes(reason) ? 0 : 1);

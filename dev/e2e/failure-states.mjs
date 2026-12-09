@@ -151,7 +151,7 @@ test('dashboard leads to the failing upstream and its probe perspective', { time
         'b:2': { currentlyOnline: false, total: 1, lastFailure: 'TCP from caddy-ui: ECONNREFUSED' },
     }));
     await page.goto(origin);
-    const card = page.getByTitle(/active health result/);
+    const card = page.locator('.card').filter({ has: page.getByText('Upstreams', { exact: true }) });
     await card.getByText('1/2').waitFor();
     await card.click();
     const row = page.getByRole('row').filter({ hasText: 'app.example.com' });
