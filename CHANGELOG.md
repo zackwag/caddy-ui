@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.11.2](https://github.com/zackwag/caddy-ui/compare/v3.11.1...v3.11.2) (2026-12-09)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump @codemirror/view from 6.43.15 to 6.44.2 in /src/frontend ([#631](https://github.com/zackwag/caddy-ui/issues/631)) ([6c6ac5a](https://github.com/zackwag/caddy-ui/commit/6c6ac5a0e27e3d62a9359b2add529457727cfcba))
+
 ## [3.11.1](https://github.com/zackwag/caddy-ui/compare/v3.11.0...v3.11.1) (2026-12-04)
 
 
