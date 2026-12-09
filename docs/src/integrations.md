@@ -26,7 +26,7 @@ Every notification caddy/ui sends is one of these events. Its title and message 
 | `configuration.changedRepeatedly` | Configuration changed outside caddy/ui | High | `instance`, `changed`, `detectedAt`, `historyEntry`, `count` |
 | `test` | **Test notification** button | Low | None |
 
-Variables are filled in as text. `instancePrefix`, for example, is empty on a single-instance installation, so messages only name the instance when there's more than one. A line of a message is left out when all of its variables are empty, which is how the history entry line disappears when no history entry was recorded.
+Variables are filled in as text. `instancePrefix`, for example, is empty on a single-instance installation, so messages only name the instance when there's more than one. A placeholder written as `{name?}` is optional: its whole line is left out when that variable is empty, which is how the `History entry: {historyEntry?}` line disappears when no history entry was recorded. Lines with only ordinary placeholders are always kept.
 
 | Variable | Contents |
 | --- | --- |

@@ -90,9 +90,9 @@ export function noteFrontendVersion(version) {
 
 const RELEASES_URL = 'https://github.com/zackwag/caddy-ui/releases';
 
-// Variables of the update notification, for stable updates only -- edge/beta builds land several
-// times a day, so alerting on each would be noise. `key` names the versions
-// on offer, so each new release notifies once.
+// Variables of the update notification, for stable updates only -- edge/beta
+// builds land several times a day, so alerting on each would be noise. `key`
+// names the versions on offer, so each new release notifies once.
 export function updateNotification(info, running) {
     const parts = ['backend', 'frontend']
         .filter(component => info?.[component] && channelOf(info[component]) === 'stable')

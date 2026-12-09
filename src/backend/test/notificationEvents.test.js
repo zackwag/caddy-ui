@@ -43,14 +43,19 @@ describe('notification templates', () => {
         expect(renderTemplate('{count} of {route}', { count: 0, route: 'a.example' })).toBe('0 of a.example');
     });
 
-    it('leaves out a line whose variables are all empty, and keeps lines without variables', () => {
-        expect(renderTemplate('Fixed\nEntry: {historyEntry}\n{instancePrefix}{route} down', { historyEntry: null, instancePrefix: '', route: 'a.example' }))
-            .toBe('Fixed\na.example down');
+    it('leaves out a line whose optional variable is empty, and keeps every other line', () => {
+        expect(renderTemplate('Fixed\nEntry: {historyEntry?}\n{instancePrefix}Upstream offline', { historyEntry: null, instancePrefix: '' }))
+            .toBe('Fixed\nUpstream offline');
+        expect(renderTemplate('Entry: {historyEntry?}', { historyEntry: 'x.json' })).toBe('Entry: x.json');
     });
 
-    it('evaluates nothing: values are inserted as written, and only plain names are placeholders', () => {
+    it('names misspelled variables, so validation catches them', () => {
+        expect(templateVariables('{source_ip} {ip4} {historyEntry?} { spaced }')).toEqual(['source_ip', 'ip4', 'historyEntry']);
+    });
+
+    it('evaluates nothing: values are inserted as written, and unknown names render empty', () => {
         const data = { route: '{failure} ${process.exit()}', failure: 'HTTP 502' };
         expect(renderTemplate('{route} | ${failure} | {constructor} | {a.b} | {toString}', data))
-            .toBe('{failure} ${process.exit()} | $HTTP 502 |  | {a.b} | ');
+            .toBe('{failure} ${process.exit()} | $HTTP 502 |  |  | ');
     });
 });

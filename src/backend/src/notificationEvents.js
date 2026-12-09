@@ -3,10 +3,11 @@
 // supplies, and its default title, message and priority.
 //
 // Titles and messages are templates: `{name}` is replaced by that variable's
-// value, and nothing is evaluated. A line whose variables are all empty is left
-// out, so optional details don't leave a blank label behind.
+// value, and nothing is evaluated. A line with an optional placeholder,
+// `{name?}`, is left out when that variable is empty, so optional details don't
+// leave a blank label behind.
 
-// Every variable an event can supply. Values are strings, formatted for reading.
+// Every variable an event can supply. Values are rendered as text, formatted for reading.
 export const VARIABLES = {
     instance: 'Name of the instance the event is about',
     instancePrefix: 'The instance name in brackets, followed by a space, when caddy/ui manages several instances; otherwise empty',
@@ -40,7 +41,7 @@ const AUTHENTICATION = ['method', 'methodName', 'outcome', 'timestamp', 'sourceI
 const AUTHENTICATION_DETAILS = 'Time: {timestamp}\nMethod: {method}\nOutcome: {outcome}\nSource IP: {sourceIp}';
 const AUTHENTICATION_SUMMARY = '{count} additional failed {method} attempts during the cooldown. Latest attempt: {timestamp}. Latest source IP: {sourceIp}.';
 const CONFIGURATION = ['instance', 'changed', 'detectedAt', 'historyEntry'];
-const CONFIGURATION_DETAILS = 'Changed: {changed}\nDetected: {detectedAt}\nSource: unknown, outside a tracked caddy/ui operation\nHistory entry: {historyEntry}';
+const CONFIGURATION_DETAILS = 'Changed: {changed}\nDetected: {detectedAt}\nSource: unknown, outside a tracked caddy/ui operation\nHistory entry: {historyEntry?}';
 
 export const NOTIFICATION_EVENTS = {
     'upstream.offline': {
@@ -117,7 +118,8 @@ export const NOTIFICATION_EVENTS = {
     },
 };
 
-const PLACEHOLDER = /\{([A-Za-z]+)\}/g;
+// Any braced name without spaces, so a misspelled one is still validated as a variable
+const PLACEHOLDER = /\{([^{}\s?]+)(\?)?\}/g;
 
 // The variables a template names, in order.
 export function templateVariables(template) {
@@ -127,10 +129,9 @@ export function templateVariables(template) {
 export function renderTemplate(template, data) {
     // Own properties only, so `{constructor}` can't reach the prototype
     const value = name => (!Object.hasOwn(data, name) || data[name] === undefined || data[name] === null ? '' : String(data[name]));
-    return template.split('\n').filter(line => {
-        const names = templateVariables(line);
-        return !names.length || names.some(name => value(name));
-    }).join('\n').replace(PLACEHOLDER, (_, name) => value(name));
+    return template.split('\n')
+        .filter(line => [...line.matchAll(PLACEHOLDER)].every(([, name, optional]) => !optional || value(name)))
+        .join('\n').replace(PLACEHOLDER, (_, name) => value(name));
 }
 
 // The alert for `event`, given its variables.

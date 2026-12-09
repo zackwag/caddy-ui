@@ -97,7 +97,7 @@ async function deliverAuthentication(event, additional = 0) {
     try {
         await deliver(authenticationEvent(event, additional), {
             method: event.method, methodName: AUTHENTICATION_NAMES[event.method], outcome: event.outcome,
-            timestamp: event.timestamp, sourceIp: event.sourceIp, count: additional,
+            timestamp: event.timestamp, sourceIp: event.sourceIp, ...(additional && { count: additional }),
         });
     } finally {
         authenticationDeliveries--;
@@ -131,7 +131,7 @@ async function deliverConfigurationChange(change, additional = 0) {
     await deliver(additional ? 'configuration.changedRepeatedly' : 'configuration.changed', {
         instance: change.instanceName,
         changed: change.representations.map(key => REPRESENTATIONS[key]).join(' and '),
-        detectedAt: change.detectedAt, historyEntry: change.historyEntry, count: additional,
+        detectedAt: change.detectedAt, historyEntry: change.historyEntry, ...(additional && { count: additional }),
     });
 }
 

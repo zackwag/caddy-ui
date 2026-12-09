@@ -75,7 +75,10 @@ test('the documentation lists every notification event and variable as the backe
     const events = Object.fromEntries(rows.filter(([, cells]) => cells.length === 3));
     assert.deepEqual(Object.keys(events), Object.keys(NOTIFICATION_EVENTS));
     for (const [id, event] of Object.entries(NOTIFICATION_EVENTS)) {
-        const [, documentedPriority, variables] = events[id];
+        const [trigger, documentedPriority, variables] = events[id];
+        if (event.trigger) {
+            assert.equal(trigger, message(`notifications.${event.trigger}`), id);
+        }
         assert.equal(documentedPriority, priority[event.priority], id);
         assert.deepEqual([...variables.matchAll(/`(\w+)`/g)].map(([, name]) => name), event.variables, id);
     }
