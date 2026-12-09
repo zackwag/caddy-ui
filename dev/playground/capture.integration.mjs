@@ -106,7 +106,7 @@ test('capture real Dashboard, notification, observability, TLS, sidebar, route a
         assert.equal(cert.status, status);
     }
     const pending = capture.scenarios.find(scenario => scenario.id === 'uptime-route-pending');
-    assert(pending.requests[0].response.body.some(route => route.match?.some(match => match.host?.includes('preview.internal'))));
+    assert(pending.requests[0].response.body.some(route => route.hosts.includes('preview.internal')));
     assert.deepEqual(pending.requests.find(record => record.request.path === '/health/uptime?kind=route').response.body, {});
     for (const id of ['instances-local', 'instances-missing-server', 'instances-empty']) {
         const profile = capture.scenarios.find(scenario => scenario.id === id);

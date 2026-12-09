@@ -154,7 +154,7 @@ export const scenarios = [
     { id: 'caddyfile-valid', title: 'Caddyfile: successful recorded validation', kind: 'caddyfile',
         profile: 'caddyfile-history', setup: 'caddyfile-valid', remountOnTranslation: true, keys: ['caddyfile.valid'] },
     { id: 'route-edit-unavailable', title: 'Route edit: route not in the Caddyfile', kind: 'routes',
-        profile: 'routes-edit-unavailable', setup: 'route-edit', keys: ['routes.enableMaintenance', 'routes.editRoute', 'routes.titlePlaceholder',
+        profile: 'routes-edit-unavailable', setup: 'route-edit', keys: ['routes.editRoute', 'routes.titlePlaceholder',
             'routes.titleClearHint', 'routes.notInCaddyfile'] },
     { id: 'routes-overview', title: 'Routes: captured Caddy routes', kind: 'routes',
         profile: 'routes-online', keys: [...routeControls, ...routeTable] },
