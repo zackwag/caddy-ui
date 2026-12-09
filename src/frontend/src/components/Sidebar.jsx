@@ -3,7 +3,6 @@ import { PixelIcon, UtilityIcon } from "./Icons.jsx";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useClickOutside } from "../hooks/useClickOutside.js";
-import { useInstanceStatus } from "../hooks/useInstanceStatus.js";
 import { apiFetch } from "../utils/api.js";
 import { updateLink } from "../utils/updateLink.js";
 import { documentationLink } from "../utils/documentationLink.js";
@@ -16,12 +15,11 @@ const FRONTEND_VERSION = import.meta.env.VITE_APP_VERSION || "dev";
 // ("edge-c6a3f0f", not "vedge-c6a3f0f")
 const displayVersion = (version) => /^\d/.test(version) ? `v${version}` : version;
 
-export default function Sidebar({ currentPath, status, onRefreshStatus, onLogout, onSecurity, sidebarOpen, setSidebarOpen, selectedInstanceId, onSwitchInstance, instances }) {
+export default function Sidebar({ currentPath, status, onRefreshStatus, onLogout, onSecurity, sidebarOpen, setSidebarOpen, selectedInstanceId, onSwitchInstance, instances, instanceStatus }) {
     const { t } = useTranslation();
     const newTabDescriptionId = useId();
     const navigate = useNavigate();
     const [backendVersion, setBackendVersion] = useState(null);
-    const instanceStatus = useInstanceStatus();
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const dropdownRef = useRef(null);
     const [update, setUpdate] = useState(null);
