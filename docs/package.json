@@ -8,7 +8,7 @@
         "test:screenshots": "node --test screenshots/capture.integration.mjs"
     },
     "dependencies": {
-        "mermaid": "12.4.0",
+        "mermaid": "12.4.1",
         "parse5-sax-parser": "8.0.1"
     }
 }
