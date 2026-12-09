@@ -4,6 +4,7 @@ import { useFetch } from "../hooks/useFetch.js";
 import { NOTIFICATION_PROVIDERS } from "../settings.js";
 import { apiFetch } from "../utils/api.js";
 import ErrorNote from "./ErrorNote.jsx";
+import NotificationMessages from "./NotificationMessages.jsx";
 import Select from "./Select.jsx";
 
 // eslint-disable-next-line i18next/no-literal-string -- Example webhook payload, intentionally literal
@@ -259,6 +260,8 @@ export default function Notifications({ toast }) {
                     {t("notifications.configurationChangeHint")}
                 </div>
             </div>
+
+            <NotificationMessages overrides={config.overrides} onChange={overrides => update({ overrides })} />
 
             <div className="card">
                 <div className="card-title">{t("notifications.debounce")}</div>

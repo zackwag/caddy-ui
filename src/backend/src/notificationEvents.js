@@ -33,6 +33,43 @@ export const VARIABLES = {
     historyEntry: 'Caddyfile history entry holding the changed file, or empty',
 };
 
+// Values a preview fills in, so a template reads like a real alert. Clearly
+// sample data: documentation addresses and example names only.
+export const SAMPLE_DATA = {
+    instance: 'Alpha',
+    instancePrefix: '[Alpha] ',
+    upstream: '10.0.0.5:8080',
+    label: 'app.example.com (10.0.0.5:8080)',
+    route: 'app.example.com',
+    failure: 'HTTP 502',
+    certificate: '*.example.com',
+    days: 3,
+    expiresIn: '3 days',
+    expiresOn: '2026-01-04',
+    token: 'Home Assistant',
+    versions: 'backend v3.10.0 → v3.11.0',
+    releaseNotes: 'https://github.com/zackwag/caddy-ui/releases',
+    method: 'password',
+    methodName: 'Password sign-in',
+    outcome: 'failure',
+    timestamp: '2026-01-01T12:00:00.000Z',
+    sourceIp: '192.0.2.10',
+    count: 2,
+    changed: 'Caddyfile and live configuration',
+    detectedAt: '2026-01-01T12:00:00.000Z',
+    historyEntry: 'Caddyfile-2026-01-01T12-00-00-000Z.json',
+};
+
+// Where an event's own sample differs, so the preview stays consistent with it
+const RECOVERY_SAMPLE = { method: 'recovery', methodName: 'Account recovery' };
+const EVENT_SAMPLES = {
+    'authentication.succeeded': { outcome: 'success' },
+    'authentication.passwordFallback': { outcome: 'success' },
+    'recovery.succeeded': { ...RECOVERY_SAMPLE, outcome: 'success' },
+    'recovery.failed': RECOVERY_SAMPLE,
+    'recovery.failedRepeatedly': RECOVERY_SAMPLE,
+};
+
 export const PRIORITIES = ['low', 'default', 'high'];
 
 const UPSTREAM = ['instance', 'instancePrefix', 'upstream', 'label'];
@@ -138,6 +175,9 @@ export function renderTemplate(template, data) {
 // further; this only keeps stored configuration a sane size.
 export const TEMPLATE_LIMITS = { title: 256, message: 4096 };
 
+// Every `reason` overrideProblems reports.
+export const PROBLEM_REASONS = ['invalid', 'unknownEvent', 'unknownField', 'notText', 'empty', 'tooLong', 'unknownVariable', 'invalidTitle', 'invalidPriority'];
+
 // Why one field of a saved override can't be used, or null when it can.
 function fieldProblem(definition, field, value) {
     if (field === 'priority') {
@@ -235,3 +275,14 @@ export function renderNotification(event, data = {}, overrides = {}) {
         priority: override.priority ?? definition.priority,
     };
 }
+
+// What `event` would send with `override` in place of its defaults, filled in
+// with sample data, and why the override couldn't be saved. Sends nothing.
+export function previewNotification(event, override) {
+    const overrides = { [event]: override ?? null };
+    const definition = NOTIFICATION_EVENTS[event];
+    const sample = { ...SAMPLE_DATA, ...EVENT_SAMPLES[event] };
+    const data = Object.fromEntries(definition.variables.map(name => [name, sample[name]]));
+    return { alert: renderNotification(event, data, usableOverrides(overrides)), errors: overrideProblems(overrides) };
+}
+

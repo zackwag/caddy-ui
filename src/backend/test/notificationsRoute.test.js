@@ -124,3 +124,30 @@ describe('notification overrides', () => {
         expect((await loadNotificationConfig()).overrides).toEqual({ test: { title: 'Kept' } });
     });
 });
+
+describe('notification template editor support', () => {
+    const url = path => testUrl.replace('/test', path);
+
+    it('lists every event with its defaults, the priorities and the limits', async () => {
+        const { NOTIFICATION_EVENTS, PRIORITIES, TEMPLATE_LIMITS } = await import('../src/notificationEvents.js');
+        expect(await (await fetch(url('/events'))).json()).toEqual({ events: NOTIFICATION_EVENTS, priorities: PRIORITIES, limits: TEMPLATE_LIMITS });
+    });
+
+    it('previews a template with sample data and sends nothing', async () => {
+        const response = await fetch(url('/preview'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ event: 'upstream.offline', override: { message: '{label} down', priority: 'urgent' } }) });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({
+            alert: { title: 'Upstream offline', message: 'app.example.com (10.0.0.5:8080) down', priority: 'high' },
+            errors: [{ event: 'upstream.offline', field: 'priority', reason: 'invalidPriority' }],
+        });
+        expect(sendNotification).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, 'upstream.exploded', '__proto__', 'constructor'])('refuses to preview the event %s', async event => {
+        const response = await fetch(url('/preview'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event }) });
+        expect(response.status).toBe(400);
+        expect((await response.json()).code).toBe('VALIDATION_FAILED');
+    });
+});
+

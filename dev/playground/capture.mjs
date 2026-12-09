@@ -83,7 +83,7 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         }
         const sidebarOnline = await sidebarSnapshot('sidebar-online');
         // Read untouched notification defaults without configuring or sending.
-        const notifications = { id: 'notifications-default', requests: [await successful('/notifications/config')] };
+        const notifications = { id: 'notifications-default', requests: [await successful('/notifications/config'), await successful('/notifications/events')] };
         assert.equal(notifications.requests[0].response.body.enabled, false);
         assert.equal(notifications.requests[0].response.body.provider, 'ntfy');
         // Seed snapshots through real saves in this capture's disposable instance.

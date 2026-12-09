@@ -561,6 +561,8 @@ See the [API reference](https://zackwag.github.io/caddy-ui/api.html) for endpoin
 | `DELETE` | `/api/server-names/:id` | Remove a server label |
 | `GET` | `/api/notifications/config` | Read notification settings |
 | `PUT` | `/api/notifications/config` | Update notification settings |
+| `GET` | `/api/notifications/events` | List notification events with their default title, message, priority and variables |
+| `POST` | `/api/notifications/preview` | Render an event's title and message with sample data, and validate an override, without sending |
 | `POST` | `/api/notifications/test` | Send a test notification |
 | `GET` | `/api/audit` | Read the administrative action log, newest first |
 <!-- ANCHOR_END: api-endpoints -->
