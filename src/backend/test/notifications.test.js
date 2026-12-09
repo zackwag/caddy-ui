@@ -42,6 +42,7 @@ describe('sendNotification', () => {
         ['discord', { discord: {} }, 'Discord webhook URL not configured'],
         ['slack', { slack: {} }, 'Slack webhook URL not configured'],
         ['pushover', { pushover: {} }, 'Pushover user key and API token required'],
+        ['gotify', { gotify: { url: 'https://gotify.example.com' } }, 'Gotify server URL and application token required'],
         ['custom', { custom: {} }, 'Custom webhook URL not configured'],
     ])('throws when %s is not configured', async (provider, settings, error) => {
         const { sendNotification } = await loadNotifications();
@@ -135,6 +136,23 @@ describe('sendNotification', () => {
         expect(body.user).toBe('ukey');
         expect(body.title).toBe('Alert');
         expect(body.priority).toBe(1);
+    });
+
+    it.each([
+        ['high', 8],
+        ['default', 5],
+        ['low', 2],
+    ])('sends gotify notification with %s priority as %s', async (priority, number) => {
+        const { sendNotification } = await loadNotifications();
+        await sendNotification(
+            { provider: 'gotify', gotify: { url: 'https://gotify.example.com/base/', appToken: 'gtoken' } },
+            { title: 'Alert', message: 'msg', priority }
+        );
+
+        const [url, request] = sendWebhook.mock.calls[0];
+        expect(url).toBe('https://gotify.example.com/base/message');
+        expect(request.headers['X-Gotify-Key']).toBe('gtoken');
+        expect(JSON.parse(request.body)).toEqual({ title: 'Alert', message: 'msg', priority: number });
     });
 
     it('sends custom webhook with correct structure', async () => {

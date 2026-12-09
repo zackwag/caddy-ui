@@ -24,4 +24,4 @@ export const INSTANCE_DEFAULTS = {
 export const API_TOKEN_SCOPE_KEYS = { 'status:read': 'apiTokens.status', 'metrics:read': 'apiTokens.metrics' };
 
 // Where notifications can be sent, in menu order.
-export const NOTIFICATION_PROVIDERS = ['ntfy', 'discord', 'slack', 'pushover', 'custom'];
+export const NOTIFICATION_PROVIDERS = ['ntfy', 'discord', 'slack', 'pushover', 'gotify', 'custom'];

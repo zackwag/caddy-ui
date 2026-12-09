@@ -59,7 +59,7 @@ One state may cover several keys, and shared keys can occur in several states.
 Current states cover the Dashboard with running/stopped Caddy and no HTTP servers, its loading
 view, label-edit dialog, and successful label save; route/certificate confirmations and a
 notification toast remain available. Unregistered keys explicitly show that no fixture exists.
-Registered states cover 285 distinct keys. The onboarding and appearance states add 27:
+Registered states cover 289 distinct keys. The onboarding and appearance states add 27:
 
 | Production component | Prepared states | New keys |
 | --- | --- | ---: |
@@ -81,12 +81,12 @@ contact a backend or create a session. Authentication loading/failure states nee
 capture support before they can be registered. Session-expired wording is rebuilt on locale
 and draft changes, including translations that the production component caches at mount.
 
-Six notification settings states add another 30 keys: disabled ntfy, Discord, Slack, Pushover,
-custom webhook, and locally enabled ntfy. Each mounts production `Notifications` using the
+Seven notification settings states add another 34 keys: disabled ntfy, Discord, Slack, Pushover,
+Gotify, custom webhook, and locally enabled ntfy. Each mounts production `Notifications` using the
 same captured `GET /notifications/config` response from a fresh backend's private state.
 The provider selector and enable button prepare their states through the real form handlers;
 these changes stay inside the frame. Triggers, cooldown hints, provider instructions, and
-Pushover placeholders are registered alongside their actual controls. Native option-only
+Pushover and Gotify placeholders are registered alongside their actual controls. Native option-only
 labels and transient saving/sending messages are not counted as visible coverage.
 
 All captured provider destinations and credentials are empty. The capture neither enables
