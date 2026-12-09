@@ -20,11 +20,13 @@ const NTFY_URL_PLACEHOLDER = "https://ntfy.sh/my-caddy-alerts";
 const DISCORD_URL_PLACEHOLDER = "https://discord.com/api/webhooks/...";
 // eslint-disable-next-line i18next/no-literal-string -- Example provider endpoint
 const SLACK_URL_PLACEHOLDER = "https://hooks.slack.com/services/T.../B.../...";
+// eslint-disable-next-line i18next/no-literal-string -- Example provider endpoint
+const GOTIFY_URL_PLACEHOLDER = "https://gotify.example.com";
 // eslint-disable-next-line i18next/no-literal-string -- Example custom webhook endpoint
 const CUSTOM_URL_PLACEHOLDER = "https://hooks.example.com/notify";
 
 // Product names, untranslated; the custom webhook is described instead
-const PROVIDER_NAMES = { ntfy: "ntfy", discord: "Discord", slack: "Slack", pushover: "Pushover" };
+const PROVIDER_NAMES = { ntfy: "ntfy", discord: "Discord", slack: "Slack", pushover: "Pushover", gotify: "Gotify" };
 
 export default function Notifications({ toast }) {
     const { t } = useTranslation();
@@ -166,6 +168,34 @@ export default function Notifications({ toast }) {
                             />
                             <div className="hint" style={{ marginTop: '6px', marginBottom: 0 }}>
                                 {t("notifications.pushoverHint")}
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {config.provider === 'gotify' && (
+                    <div className="config-grid">
+                        <div className="config-grid-full">
+                            <label className="field-label">{t("notifications.gotifyServerUrl")}</label>
+                            <input
+                                className="config-input"
+                                type="url"
+                                placeholder={GOTIFY_URL_PLACEHOLDER}
+                                value={config.gotify.url}
+                                onChange={e => updateSection('gotify', { url: e.target.value })}
+                            />
+                        </div>
+                        <div className="config-grid-full">
+                            <label className="field-label">{t("notifications.appToken")}</label>
+                            <input
+                                className="config-input"
+                                type="text"
+                                placeholder={t("notifications.appTokenPlaceholder")}
+                                value={config.gotify.appToken}
+                                onChange={e => updateSection('gotify', { appToken: e.target.value })}
+                            />
+                            <div className="hint" style={{ marginTop: '6px', marginBottom: 0 }}>
+                                {t("notifications.gotifyHint")}
                             </div>
                         </div>
                     </div>

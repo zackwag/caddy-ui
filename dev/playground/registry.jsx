@@ -44,6 +44,8 @@ const notificationProviders = [
     { provider: 'slack', title: 'Slack', keys: ['notifications.slackWebhookUrl', 'notifications.slackHint'] },
     { provider: 'pushover', title: 'Pushover', keys: ['notifications.userKey', 'notifications.userKeyPlaceholder',
         'notifications.apiToken', 'notifications.apiTokenPlaceholder', 'notifications.pushoverHint'] },
+    { provider: 'gotify', title: 'Gotify', keys: ['notifications.gotifyServerUrl', 'notifications.appToken',
+        'notifications.appTokenPlaceholder', 'notifications.gotifyHint'] },
     { provider: 'custom', title: 'Custom webhook', keys: ['notifications.webhookUrl', 'notifications.httpMethod',
         'notifications.jsonSchema', 'notifications.jsonSchemaHint'] },
 ];

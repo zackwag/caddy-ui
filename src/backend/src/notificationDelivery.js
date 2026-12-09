@@ -3,6 +3,8 @@ import { sendWebhook } from './webhookTransport.js';
 
 const json = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const isHigh = priority => priority === 'high';
+// Gotify's Android app: 1-3 are silent, 4-7 notify, 8 and above interrupt.
+const GOTIFY_PRIORITIES = { low: 2, default: 5, high: 8 };
 
 // Each provider names its settings (with their defaults), the one it can't
 // send without, and the request for an alert of `high`, `default` or `low`
@@ -49,6 +51,17 @@ export const PROVIDERS = {
         request: (settings, { title, message, priority }) => ({
             url: 'https://api.pushover.net/1/messages.json',
             ...json({ token: settings.apiToken, user: settings.userKey, title, message, priority: isHigh(priority) ? 1 : 0 }),
+        }),
+    },
+    gotify: {
+        label: 'Gotify',
+        defaults: { url: '', appToken: '' },
+        missing: settings => (!settings.url || !settings.appToken) && 'Gotify server URL and application token required',
+        // The token goes in a header so it never appears in a logged URL.
+        request: (settings, { title, message, priority }) => ({
+            url: `${settings.url.replace(/\/+$/, '')}/message`,
+            headers: { 'X-Gotify-Key': settings.appToken, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title, message, priority: GOTIFY_PRIORITIES[priority] ?? GOTIFY_PRIORITIES.default }),
         }),
     },
     custom: {

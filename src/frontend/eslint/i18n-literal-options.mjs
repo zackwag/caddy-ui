@@ -96,7 +96,7 @@ export default {
             '^"level":"(?:error|warn|info)"$',
 
             // Product / service names that are not translated
-            "^(Discord|Slack|Pushover|Let's Encrypt)$",
+            "^(Discord|Slack|Pushover|Gotify|Let's Encrypt)$",
 
             // Internal TLD examples
             '^\\.(?:internal|home)$',
@@ -130,7 +130,7 @@ export default {
             '^(online|offline|unknown|partial|maintenance|pending|none)$',
             '^(all|asc|desc|diff|raw|current|domain|title|upstream|server|status|expires|days|filter)$',
             '^(json|console|acme|orphaned|superseded|valid|expiring|expired)$',
-            '^(ntfy|discord|slack|pushover|custom)$',
+            '^(ntfy|discord|slack|pushover|gotify|custom)$',
 
             // Intl option values and formatToParts part types.
             '^(short|numeric|2-digit|percent|percentSign|literal)$',
