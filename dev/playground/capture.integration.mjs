@@ -29,8 +29,10 @@ test('capture real Dashboard, notification, observability, TLS, sidebar, route a
     assert.equal(capture.csrfContext.record.response.body.csrfToken, 'offline-preview-context');
     assert.deepEqual(capture.scenarios.map(scenario => scenario.id), ['dashboard-online', 'dashboard-empty', 'dashboard-stopped', 'notifications-default', 'metrics-enabled', 'logs-default', 'tls-default', 'sidebar-online', 'sidebar-stopped', 'routes-online', 'routes-empty', 'route-history-empty', 'caddyfile-empty', 'caddyfile-history', 'routes-edit-unavailable', 'tls-internal-valid', 'tls-internal-orphaned', 'uptime-route-pending', 'instances-local', 'instances-missing-server', 'instances-empty']);
     const notifications = capture.scenarios.find(scenario => scenario.id === 'notifications-default');
-    assert.equal(notifications.requests.length, 1);
-    const [record] = notifications.requests;
+    assert.deepEqual(notifications.requests.map(record => record.request.path), ['/notifications/config', '/notifications/events']);
+    const [record, events] = notifications.requests;
+    assert.equal(events.response.status, 200);
+    assert(Object.hasOwn(events.response.body.events, 'upstream.offline'));
     assert.deepEqual(record.request, { method: 'GET', path: '/notifications/config', body: null });
     assert.equal(record.response.status, 200);
     assert.equal(record.response.body.enabled, false);

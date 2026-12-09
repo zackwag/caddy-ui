@@ -74,7 +74,7 @@ Saving is refused, with the event, field and reason for each problem, when an ov
 - gives a title more than one line, or an optional `{name?}` placeholder, which would remove the whole title when empty
 - sets a priority other than `low`, `default` or `high`
 
-Until the Notifications page has an editor, set overrides in the file at `NOTIFICATIONS_CONFIG_PATH` and restart the backend. Saving from the Notifications page keeps them.
+The **Messages** card on the Notifications page edits them: pick an event, change its title, message or priority, and check the preview, which is rendered with sample data by the same code that sends notifications and never sends anything. **Reset to default** removes the override. Changes take effect when the page is saved.
 
 An override already stored that can't be used, for example one naming an event a later release removed, is ignored with a warning in the application log, and that field keeps its default.
 

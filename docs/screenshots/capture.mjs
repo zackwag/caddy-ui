@@ -122,6 +122,7 @@ export function captureScreenshots({ output = resolve(import.meta.dirname, 'capt
 
         // Notifications.
         requests.push(await successful('/notifications/config'));
+        requests.push(await successful('/notifications/events'));
 
         // Instances — server-names/all and per-instance server query.
         requests.push(await successful('/server-names/all'));

@@ -9,7 +9,7 @@ import { REQUIRED_VARS } from '../src/backend/src/customThemes.js';
 import { DEFAULT_INSTANCE_ID, INSTANCE_DEFAULTS } from '../src/backend/src/instances.js';
 import { getNotificationConfig } from '../src/backend/src/notificationConfig.js';
 import { PROVIDERS } from '../src/backend/src/notificationDelivery.js';
-import { NOTIFICATION_EVENTS, VARIABLES } from '../src/backend/src/notificationEvents.js';
+import { NOTIFICATION_EVENTS, PRIORITIES, PROBLEM_REASONS, VARIABLES } from '../src/backend/src/notificationEvents.js';
 import { DEFAULT_SETTINGS as BACKEND_SETTINGS } from '../src/backend/src/settings.js';
 import en from '../src/frontend/src/i18n/locales/en.js';
 import { API_TOKEN_SCOPE_KEYS, DEFAULT_SETTINGS as FRONTEND_SETTINGS, INSTANCE_DEFAULTS as FRONTEND_INSTANCE_DEFAULTS, NOTIFICATION_PROVIDERS } from '../src/frontend/src/settings.js';
@@ -65,6 +65,16 @@ test("the documentation's mdBook themes use the UI's default palettes", () => {
     for (const [name, mode] of Object.entries(modes)) {
         assert.deepEqual(themes[name], THEME_LIST.find(theme => theme.id === DEFAULT_PALETTES[mode]).vars, name);
     }
+});
+
+test('the message editor labels every notification event, variable, priority and problem', () => {
+    const keys = [
+        ...Object.keys(NOTIFICATION_EVENTS).map(id => `notifications.events.${id}`),
+        ...Object.keys(VARIABLES).map(name => `notifications.variableDescriptions.${name}`),
+        ...PRIORITIES.map(priority => `notifications.priorities.${priority}`),
+        ...PROBLEM_REASONS.map(reason => `notifications.problems.${reason}`),
+    ];
+    assert.deepEqual(keys.filter(key => typeof message(key) !== 'string'), []);
 });
 
 test('the documentation lists every notification event and variable as the backend defines them', () => {

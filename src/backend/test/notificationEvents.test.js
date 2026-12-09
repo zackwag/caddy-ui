@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { NOTIFICATION_EVENTS, PRIORITIES, TEMPLATE_LIMITS, VARIABLES, overrideProblems, renderNotification, renderTemplate, templateVariables, usableOverrides } from '../src/notificationEvents.js';
+import { NOTIFICATION_EVENTS, PRIORITIES, PROBLEM_REASONS, SAMPLE_DATA, TEMPLATE_LIMITS, VARIABLES, overrideProblems, previewNotification, renderNotification, renderTemplate, templateVariables, usableOverrides } from '../src/notificationEvents.js';
 import { notificationsFixture } from './fixtures/notifications.mjs';
 
 vi.mock('../src/logger.js', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
@@ -86,6 +86,7 @@ describe('notification overrides', () => {
         ['an unknown priority', { 'route.online': { priority: 'urgent' } }, { event: 'route.online', field: 'priority', reason: 'invalidPriority' }],
     ])('rejects %s', (_, overrides, problem) => {
         expect(overrideProblems(overrides)).toEqual([problem]);
+        expect(PROBLEM_REASONS).toContain(problem.reason);
         expect(usableOverrides(overrides)).toEqual({});
     });
 
@@ -106,3 +107,30 @@ describe('notification overrides', () => {
             .toEqual({ title: 'Route recovered', message: 'a.example is back up', priority: 'default' });
     });
 });
+
+describe('notification previews', () => {
+    it('has a sample value for every variable', () => {
+        expect(Object.keys(SAMPLE_DATA).sort()).toEqual(Object.keys(VARIABLES).sort());
+    });
+
+    it.each(Object.keys(NOTIFICATION_EVENTS))('renders the %s default with no blank variables', event => {
+        const { alert, errors } = previewNotification(event, null);
+        expect(errors).toEqual([]);
+        expect(alert.priority).toBe(NOTIFICATION_EVENTS[event].priority);
+        expect(alert.title).not.toBe('');
+        expect(alert.message).not.toMatch(/: $|: \n|\{/m);
+    });
+
+    it('keeps sample data consistent with the event', () => {
+        expect(previewNotification('recovery.succeeded', null).alert)
+            .toEqual({ title: 'Account recovery succeeded', message: 'Time: 2026-01-01T12:00:00.000Z\nMethod: recovery\nOutcome: success\nSource IP: 192.0.2.10', priority: 'high' });
+    });
+
+    it('renders the usable fields of an override and lists the problems with the rest', () => {
+        expect(previewNotification('route.offline', { message: '{route} failed: {failure}', title: '{rotue}', priority: 'low' })).toEqual({
+            alert: { title: 'Route down', message: 'app.example.com failed: HTTP 502', priority: 'low' },
+            errors: [{ event: 'route.offline', field: 'title', reason: 'unknownVariable', variables: ['rotue'] }],
+        });
+    });
+});
+

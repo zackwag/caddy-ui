@@ -4,12 +4,26 @@ import { AppError, asAppError } from '../AppError.js';
 import { sendFailure } from '../errorReporting.js';
 import { getNotificationConfig, saveNotificationConfig } from '../notificationConfig.js';
 import { sendNotification } from '../notificationDelivery.js';
-import { renderNotification } from '../notificationEvents.js';
+import { NOTIFICATION_EVENTS, PRIORITIES, TEMPLATE_LIMITS, previewNotification, renderNotification } from '../notificationEvents.js';
 
 const router = Router();
 
 router.get('/config', (req, res) => {
     res.json(getNotificationConfig());
+});
+
+// What each event sends by default and accepts, for the template editor
+router.get('/events', (req, res) => {
+    res.json({ events: NOTIFICATION_EVENTS, priorities: PRIORITIES, limits: TEMPLATE_LIMITS });
+});
+
+// A template rendered with sample data, with any reason it couldn't be saved
+router.post('/preview', (req, res) => {
+    const event = req.body?.event;
+    if (typeof event !== 'string' || !Object.hasOwn(NOTIFICATION_EVENTS, event)) {
+        throw new AppError('VALIDATION_FAILED', { context: { field: 'event' } });
+    }
+    res.json(previewNotification(event, req.body.override));
 });
 
 router.put('/config', async (req, res) => {
