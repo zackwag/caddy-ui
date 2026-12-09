@@ -29,6 +29,11 @@ export function buildReverseProxyRoute({ id, domain, upstream, stripPrefix }) {
     };
 }
 
+// The strip prefix a route built here was given, or '' without one.
+export function stripPrefixOf(route) {
+    return (route.match?.find(m => m.path)?.path?.[0] || '').replace(/\/\*$/, '');
+}
+
 export function buildSiteBlock({ domain, upstream, stripPrefix }) {
     const lines = [];
     lines.push(`${domain} {`);

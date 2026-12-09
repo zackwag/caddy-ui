@@ -92,7 +92,9 @@ test('capture real Dashboard, notification, observability, TLS, sidebar, route a
     assert.equal(validation.response.body.valid, true);
     assert.deepEqual(validation.response.body.warnings, []);
     const edit = capture.scenarios.find(scenario => scenario.id === 'routes-edit-unavailable');
-    assert(edit.requests.at(-1).response.status >= 400);
+    assert.deepEqual(edit.requests[0].response.body.find(route => route.hosts[0] === 'preview.internal'),
+        { server: 'preview_tls', hosts: ['preview.internal'], upstreams: [], check: { host: 'preview.internal', scheme: 'https', port: 8443 },
+            source: 'config', managed: null, operations: [] });
     assert(edit.requests.every(record => record.request.method === 'GET'));
     for (const [id, status] of [['tls-internal-valid', 'valid'], ['tls-internal-orphaned', 'orphaned']]) {
         const profile = capture.scenarios.find(scenario => scenario.id === id);

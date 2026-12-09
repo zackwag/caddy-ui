@@ -51,8 +51,13 @@ export function isUpstreamOnline(dialed, passive, poolEntry) {
     return !(passive && poolEntry && poolEntry.fails >= passive.maxFails);
 }
 
+// The hosts a route matches: its first host matcher's, or none.
+export function getHosts(route) {
+    return route.match?.find(m => m.host)?.host || [];
+}
+
 export function getHost(route) {
-    return route.match?.find(m => m.host)?.host?.[0] || null;
+    return getHosts(route)[0] || null;
 }
 
 // checkInstanceUpstreams returns one result per route, so an upstream shared

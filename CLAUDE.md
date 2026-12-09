@@ -55,7 +55,7 @@ Every change to an instance's Caddyfile goes through `caddyfileChange.js` (`save
 
 Route edits work differently. They splice individual site blocks (`caddyfileSites.js` `extractSiteBlock` / `replaceSiteBlock` / `removeSiteBlock`, matched by `caddyfileBlocks.js` `siteDomain` against env-resolved `{$VAR}` site addresses) and save the result. UI-managed routes also change the running config through the admin API, passing that `live` change in place of the reload. `reverseProxyRoute.js` builds both forms of such a route. Global options are edited with `caddyfileGlobals.js` `setGlobalOption`, in the file's own style (`caddyfileLogging.js`, `caddyfileMetrics.js`). This is the path where preserving the user's surrounding Caddyfile content matters most.
 
-The Routes view lists routes from the **live admin API config** (`/config/apps/http/servers`), not from parsing the Caddyfile. Caddyfile parsing supplies the extras: titles, site-block edits, and delete.
+The Routes view lists routes from the **live admin API config** (`/config/apps/http/servers`), not from parsing the Caddyfile. `GET /api/routes` returns `routeSummaries.js` summaries, not raw config: hosts, upstreams, the route-check target, where the route comes from (`managed`, `caddyfile`, `config`, `unknown`) and the edits that source supports. The UI reads those fields and doesn't walk Caddy handlers itself, so it can't disagree with route checks or with what an edit can reach. Caddyfile parsing supplies the extras: titles, site-block edits, and delete.
 
 ### Persistent state
 

@@ -115,8 +115,7 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         const tlsValid = { id: 'tls-internal-valid', requests: [certRecord] };
         // Served by Caddy, but with no block in the Caddyfile to edit
         const routeEdit = await routeSnapshot('routes-edit-unavailable');
-        routeEdit.requests.push(await api('/routes/caddyfile/preview.internal'));
-        assert.equal(routeEdit.requests.at(-1).response.status, 404);
+        assert.equal(routeEdit.requests[0].response.body.find(route => route.hosts[0] === 'preview.internal').source, 'config');
         const uptimePending = { id: 'uptime-route-pending', requests: [] };
         for (const path of ['/routes', '/health/uptime', '/health/uptime?kind=route', '/route-notes']) {
             uptimePending.requests.push(await successful(path));
