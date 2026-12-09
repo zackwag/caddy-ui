@@ -53,6 +53,42 @@ Variables are filled in as text. `instancePrefix`, for example, is empty on a si
 | `detectedAt` | When the change was detected, as an ISO 8601 timestamp |
 | `historyEntry` | Caddyfile history entry holding the changed file, or empty |
 
+## Customizing notifications
+
+Each event's title, message and priority can be replaced in the notification configuration's `overrides`, keyed by event id. Leave a field out, or set it to `null`, to keep the default:
+
+```json
+{
+  "overrides": {
+    "upstream.offline": { "title": "{instance}: upstream down", "priority": "default" },
+    "certificate.expiring": { "message": "{certificate} expires on day {days}" }
+  }
+}
+```
+
+Saving is refused, with the event, field and reason for each problem, when an override:
+
+- names an event that doesn't exist, or a field other than `title`, `message` and `priority`
+- uses a variable its event doesn't supply, including a misspelled one
+- is blank, or longer than 256 characters for a title or 4096 for a message
+- gives a title more than one line, or an optional `{name?}` placeholder, which would remove the whole title when empty
+- sets a priority other than `low`, `default` or `high`
+
+Until the Notifications page has an editor, set overrides in the file at `NOTIFICATIONS_CONFIG_PATH` and restart the backend. Saving from the Notifications page keeps them.
+
+An override already stored that can't be used, for example one naming an event a later release removed, is ignored with a warning in the application log, and that field keeps its default.
+
+Each provider shows the three priorities its own way:
+
+| Provider | `low` | `default` | `high` |
+| --- | --- | --- | --- |
+| ntfy | `low` | `default` | `high` |
+| Discord | Green embed | Green embed | Red embed |
+| Slack | `:white_check_mark:` | `:white_check_mark:` | `:rotating_light:` |
+| Pushover | `0` | `0` | `1` |
+| Gotify | `2` | `5` | `8` |
+| Custom webhook | `"low"` | `"default"` | `"high"` |
+
 ## Authentication notifications
 
 Enable **Authentication notifications** on the Notifications page to send account

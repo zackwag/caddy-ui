@@ -20,7 +20,7 @@ vi.mock('../src/logger.js', () => ({ default: { info: vi.fn(), warn: vi.fn(), er
 const alpha = { id: 'a', name: 'Alpha' };
 const beta = { id: 'b', name: 'Beta' };
 const ALL_TRIGGERS = ['upstreamOffline', 'upstreamOnline', 'routeOffline', 'routeOnline', 'certExpiring', 'updateAvailable', 'apiTokenExpiring', 'authentication', 'configurationChange'];
-const config = on => ({ enabled: true, provider: 'ntfy', ntfy: { url: 'https://ntfy.example.com/caddy' }, debounceMinutes: 1,
+const config = (on, overrides) => ({ enabled: true, overrides, provider: 'ntfy', ntfy: { url: 'https://ntfy.example.com/caddy' }, debounceMinutes: 1,
     triggers: Object.fromEntries(ALL_TRIGGERS.map(trigger => [trigger, on.includes(trigger)])) });
 const sent = () => sendWebhook.mock.calls.map(([, request]) => ({ title: request.headers.Title, message: request.body, priority: request.headers.Priority }));
 
@@ -172,6 +172,42 @@ describe('notification wording', () => {
                 message: '2 additional unexplained configuration changes on Alpha during the cooldown.\nChanged: Caddyfile\nDetected: 2026-11-28T12:00:20.000Z\nSource: unknown, outside a tracked caddy/ui operation',
                 priority: 'high',
             });
+        });
+    });
+
+    describe('with overrides', () => {
+        const overrides = {
+            'upstream.offline': { title: '{instance} upstream down', message: '{upstream} ({label})', priority: 'default' },
+            'certificate.expiring': { message: '{certificate}: {days}d', priority: 'low' },
+            'authentication.failedRepeatedly': { title: 'Repeated {method} failures', message: '{count} more from {sourceIp}' },
+        };
+
+        it('an upstream transition', async () => {
+            await load(['upstreamOffline'], {});
+            await notifications.configure(config(['upstreamOffline'], overrides));
+            const check = online => ({ target: '10.0.0.5:8080', online, label: 'app.example.com (10.0.0.5:8080)' });
+            await notifications.notifyCheckResults('upstream', alpha, [check(true)]);
+            await notifications.notifyCheckResults('upstream', alpha, [check(false)]);
+            expect(sent()).toEqual([{ title: 'Alpha upstream down', message: '10.0.0.5:8080 (app.example.com (10.0.0.5:8080))', priority: 'default' }]);
+        });
+
+        it('a reminder', async () => {
+            listCertificates.mockResolvedValue([{ domain: 'app.example.com', status: 'expiring', daysRemaining: 3 }]);
+            await load([]);
+            await notifications.configure(config(['certExpiring'], overrides));
+            await notifications.runReminders();
+            expect(sent()).toEqual([{ title: 'Certificate expiring', message: 'app.example.com: 3d', priority: 'low' }]);
+        });
+
+        it('a summary after the cooldown', async () => {
+            await load(['authentication']);
+            await notifications.configure(config(['authentication'], overrides));
+            for (const ip of ['192.0.2.10', '192.0.2.11', '192.0.2.12']) {
+                notifications.recordAuthentication({ ip }, 'passkey', 'failure', false);
+                await vi.advanceTimersByTimeAsync(0);
+            }
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect(sent().at(-1)).toEqual({ title: 'Repeated passkey failures', message: '2 more from 192.0.2.12', priority: 'default' });
         });
     });
 });

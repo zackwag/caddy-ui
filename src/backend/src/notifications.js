@@ -51,7 +51,8 @@ function forgetExpiredDebounces() {
 
 // Producers describe what happened; notificationEvents.js words it.
 function deliver(event, data) {
-    return sendNotification(getNotificationConfig(), renderNotification(event, data));
+    const config = getNotificationConfig();
+    return sendNotification(config, renderNotification(event, data, config.overrides));
 }
 
 function instanceVariables(inst) {
@@ -261,7 +262,7 @@ export async function notifyCheckResults(kind, inst, results) {
         if (type === 'online' && !record.deliveredOffline) {
             continue;
         }
-        const alert = renderNotification(`${kind}.${type}`, { ...instanceVariables(inst), ...TRANSITION_VARIABLES[kind](result) });
+        const alert = renderNotification(`${kind}.${type}`, { ...instanceVariables(inst), ...TRANSITION_VARIABLES[kind](result) }, getNotificationConfig().overrides);
         const pending = { type, attemptNumber: 1, timer: null, alert };
         record.pending = pending;
         await attempt(record, pending);

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { NOTIFICATION_EVENTS, PRIORITIES, VARIABLES, renderNotification, renderTemplate, templateVariables } from '../src/notificationEvents.js';
+import { NOTIFICATION_EVENTS, PRIORITIES, TEMPLATE_LIMITS, VARIABLES, overrideProblems, renderNotification, renderTemplate, templateVariables, usableOverrides } from '../src/notificationEvents.js';
 import { notificationsFixture } from './fixtures/notifications.mjs';
 
 vi.mock('../src/logger.js', () => ({ default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
@@ -57,5 +57,52 @@ describe('notification templates', () => {
         const data = { route: '{failure} ${process.exit()}', failure: 'HTTP 502' };
         expect(renderTemplate('{route} | ${failure} | {constructor} | {a.b} | {toString}', data))
             .toBe('{failure} ${process.exit()} | $HTTP 502 |  |  | ');
+    });
+});
+
+describe('notification overrides', () => {
+    it('accepts every default as an override, so a copied default always saves', () => {
+        const copies = Object.fromEntries(Object.entries(NOTIFICATION_EVENTS).map(([id, { title, message, priority }]) => [id, { title, message, priority }]));
+        expect(overrideProblems(copies)).toEqual([]);
+        expect(usableOverrides(copies)).toEqual(copies);
+    });
+
+    it('accepts no overrides, null entries and null fields as the defaults', () => {
+        expect(overrideProblems(undefined)).toEqual([]);
+        expect(overrideProblems({ 'route.online': null, 'route.offline': { title: null } })).toEqual([]);
+        expect(usableOverrides({ 'route.online': null, 'route.offline': { title: null } })).toEqual({});
+    });
+
+    it.each([
+        ['an unknown event', { 'upstream.exploded': { title: 'Boom' } }, { event: 'upstream.exploded', reason: 'unknownEvent' }],
+        ['a non-object override', { 'route.online': 'Up' }, { event: 'route.online', reason: 'invalid' }],
+        ['an unknown field', { 'route.online': { body: 'Up' } }, { event: 'route.online', field: 'body', reason: 'unknownField' }],
+        ['a non-text template', { 'route.online': { message: 5 } }, { event: 'route.online', field: 'message', reason: 'notText' }],
+        ['a blank template', { 'route.online': { title: '  ' } }, { event: 'route.online', field: 'title', reason: 'empty' }],
+        ['a long title', { 'route.online': { title: 'x'.repeat(TEMPLATE_LIMITS.title + 1) } }, { event: 'route.online', field: 'title', reason: 'tooLong', limit: TEMPLATE_LIMITS.title }],
+        ['a variable the event lacks', { 'route.online': { message: '{route} {failure} {failure} {rotue}' } }, { event: 'route.online', field: 'message', reason: 'unknownVariable', variables: ['failure', 'rotue'] }],
+        ['a multi-line title', { 'route.online': { title: 'Route\nrecovered' } }, { event: 'route.online', field: 'title', reason: 'invalidTitle' }],
+        ['an optional title placeholder', { 'route.online': { title: '{instancePrefix?}Route recovered' } }, { event: 'route.online', field: 'title', reason: 'invalidTitle' }],
+        ['an unknown priority', { 'route.online': { priority: 'urgent' } }, { event: 'route.online', field: 'priority', reason: 'invalidPriority' }],
+    ])('rejects %s', (_, overrides, problem) => {
+        expect(overrideProblems(overrides)).toEqual([problem]);
+        expect(usableOverrides(overrides)).toEqual({});
+    });
+
+    it('rejects overrides that are not an object', () => {
+        expect(overrideProblems(['route.online'])).toEqual([{ reason: 'invalid' }]);
+        expect(usableOverrides(['route.online'])).toEqual({});
+    });
+
+    it('keeps the usable fields of a partly invalid override', () => {
+        expect(usableOverrides({ 'route.online': { title: 'Back', priority: 'urgent' } })).toEqual({ 'route.online': { title: 'Back' } });
+    });
+
+    it('renders overridden fields and keeps the defaults for the rest', () => {
+        const overrides = { 'route.offline': { message: '{route} failed ({failure})', priority: 'low' } };
+        expect(renderNotification('route.offline', { instancePrefix: '', route: 'a.example', failure: 'HTTP 502' }, overrides))
+            .toEqual({ title: 'Route down', message: 'a.example failed (HTTP 502)', priority: 'low' });
+        expect(renderNotification('route.online', { instancePrefix: '', route: 'a.example' }, overrides))
+            .toEqual({ title: 'Route recovered', message: 'a.example is back up', priority: 'default' });
     });
 });
