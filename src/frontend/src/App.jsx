@@ -19,6 +19,7 @@ import { fetchEnabledLanguages, loadLocale, resolveLocale } from "./i18n/index.j
 import ThemeWelcome from "./components/ThemeWelcome.jsx";
 import TLS from "./components/TLS.jsx";
 import { Toasts, useToast } from "./components/Toasts.jsx";
+import { useInstanceStatus } from "./hooks/useInstanceStatus.js";
 import { STATUS_INTERVAL_MS, usePoll } from "./hooks/usePoll.js";
 import { css, DEFAULT_PALETTES, THEME_LIST, THEME_VAR_KEYS } from "./styles.js";
 import { apiFetch, authRequest, fetchAuthStatus, getInstanceId, onInstanceSelectionReset, onUnauthorized, resetAuthContext, setInstanceId } from "./utils/api.js";
@@ -42,6 +43,7 @@ export default function App() {
     const [authError, setAuthError] = useState(false);
     const [showSecurity, setShowSecurity] = useState(false);
     const authed = Boolean(authState?.authenticated);
+    const [instanceStatus, refreshInstanceStatus] = useInstanceStatus(authed);
     const [sessionExpired, setSessionExpired] = useState(false);
     const [language, setLanguage] = useState(null);
     const [enabledLanguages, setEnabledLanguages] = useState(['en']);
@@ -246,7 +248,8 @@ export default function App() {
         setNoInstances(false);
         setStatus(null);
         fetchStatus();
-    }, [fetchStatus, loadInstances, toast]);
+        refreshInstanceStatus();
+    }, [fetchStatus, loadInstances, refreshInstanceStatus, toast]);
 
     const switchInstance = (id) => {
         setInstanceId(id);
@@ -288,6 +291,7 @@ export default function App() {
                         selectedInstanceId={instanceKey}
                         onSwitchInstance={switchInstance}
                         instances={instances}
+                        instanceStatus={instanceStatus}
                     />
 
                     <div className="main">
@@ -325,7 +329,7 @@ export default function App() {
                                 <Route path="/logs" element={<Logs toast={toast} noInstances={noInstances} />} />
                                 <Route path="/metrics" element={<Metrics toast={toast} publicMetrics={authState.publicMetrics} routeChecks={settings.routeChecks} onRouteChecksChange={routeChecks => updateSettings({ routeChecks })} routeCheckExcludes={settings.routeCheckExcludes} onRouteCheckExcludesChange={routeCheckExcludes => updateSettings({ routeCheckExcludes })} />} />
                                 <Route path="/notifications" element={<Notifications toast={toast} />} />
-                                <Route path="/instances" element={<Instances toast={toast} confirm={confirm} onInstancesChange={refreshInstances} />} />
+                                <Route path="/instances" element={<Instances toast={toast} confirm={confirm} onInstancesChange={refreshInstances} instanceStatus={instanceStatus} />} />
                                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
                             </Routes>
                         </div>

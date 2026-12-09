@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useInstanceStatus } from "../hooks/useInstanceStatus.js";
 import { REFRESH_INTERVAL_MS, useLoad } from "../hooks/usePoll.js";
 import { INSTANCE_DEFAULTS } from "../settings.js";
 import { apiFetch, clearInstanceId, getInstanceId } from "../utils/api.js";
@@ -14,10 +13,9 @@ const ADMIN_URL_PLACEHOLDER = "http://caddy:2019";
 // A blank container name means local mode
 const EMPTY_FORM = { name: "", adminUrl: "", containerName: "", ...INSTANCE_DEFAULTS };
 
-export default function Instances({ toast, confirm, onInstancesChange }) {
+export default function Instances({ toast, confirm, onInstancesChange, instanceStatus }) {
     const { t } = useTranslation();
     const [instances, setInstances] = useState([]);
-    const instanceStatus = useInstanceStatus();
     const [loading, setLoading] = useState(true);
     const [editing, setEditing] = useState(null);
     const [form, setForm] = useState(EMPTY_FORM);
