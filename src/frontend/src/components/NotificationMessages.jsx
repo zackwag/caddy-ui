@@ -50,7 +50,8 @@ export default function NotificationMessages({ overrides, onChange }) {
                             {Object.entries(data.events).map(([id, definition]) => {
                                 const override = overrides[id];
                                 return (
-                                    <tr key={id}>
+                                    // The whole row opens the editor, so it's reachable while a narrow screen scrolls the table
+                                    <tr key={id} className="row-clickable" onClick={() => setEditing(id)}>
                                         <td>{t(`notifications.events.${id}`)}</td>
                                         <td className="cell-muted">{definition.trigger ? t(`notifications.${definition.trigger}`) : t("notifications.testNotification")}</td>
                                         <td>{t(`notifications.priorities.${override?.priority ?? definition.priority}`)}</td>

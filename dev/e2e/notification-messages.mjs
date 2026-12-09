@@ -50,7 +50,8 @@ test('a message override is previewed, validated, saved and reset without sendin
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await row.getByText('Customized', { exact: true }).waitFor();
-    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    // The whole row opens the editor, for narrow screens where Edit scrolls out of view
+    await row.getByRole('cell', { name: 'Upstream offline', exact: true }).click();
     assert.equal(await dialog.getByLabel('Message', { exact: true }).inputValue(), '{label} down');
     await dialog.getByRole('button', { name: 'Reset to default', exact: true }).click();
     await dialog.getByText('[Alpha] app.example.com (10.0.0.5:8080) is unreachable', { exact: true }).waitFor();
