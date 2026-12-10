@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { AppError, asAppError } from '../AppError.js';
 import { audited } from '../auditLog.js';
-import { caddyfileETag, changeResultFields, readCaddyfile, readSiteEnv, reloadCaddyfile, saveCaddyfileChange } from '../caddyfileChange.js';
+import { caddyVariableNames } from '../caddyVariables.js';
+import { caddyfileETag, changeResultFields, readCaddyfile, reloadCaddyfile, saveCaddyfileChange } from '../caddyfileChange.js';
 import { describeValidationFailure, fmtCaddyfile, validateCaddyfile } from '../caddyfileRuntime.js';
 import { sortCaddyfile } from '../caddyfileSort.js';
 import { configurationHistory as history } from '../configurationHistory.js';
@@ -63,8 +64,7 @@ router.get('/', async (req, res) => {
 // Names of the environment variables Caddy can substitute as {$VAR}, for the
 // editor's completions. Names only: values can hold secrets.
 router.get('/variables', async (req, res) => {
-    const env = await readSiteEnv(req.instance);
-    res.json(Object.keys(env).sort());
+    res.json(await caddyVariableNames(req.instance));
 });
 
 // GET /api/caddyfile/history

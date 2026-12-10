@@ -229,7 +229,7 @@ Completions with a detail suffix (e.g. `log — logGlobal`) are **snippet templa
 | Key | Keyword completion — inserts the directive name only |
 | `abc` | Snippet completion — inserts a template with tab-stop placeholders |
 
-Typing `$` after `{`, or at the start of an argument, lists the environment variables Caddy can substitute: the Caddy container's environment (caddy/ui's own in local mode), plus any `{$VAR}` the file already references. Selecting one inserts `{$VAR}` and adds the closing brace if it's missing. Only variable names are sent to the browser, never their values. A `$` elsewhere in a token, such as a regular expression anchor, doesn't open the list.
+Typing `$` after `{`, or at the start of an argument, lists the environment variables Caddy can substitute: the Caddy container's environment in Docker mode, the instance's [env file](instances.md#env-file) if it has one, and any `{$VAR}` the file already references. Selecting one inserts `{$VAR}` and adds the closing brace if it's missing. Only variable names are sent to the browser, never their values. A `$` elsewhere in a token, such as a regular expression anchor, doesn't open the list.
 
 ### Snippet context menu
 

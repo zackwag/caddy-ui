@@ -229,3 +229,31 @@ test('logging edits preserve LF/CRLF styles and replace bare default loggers wit
         assert.equal((await stack.api('/caddyfile')).data, source.replace(unit + 'log default' + eol, ''));
     }
 });
+
+test('Caddyfile variables merge the container environment with the instance env file, names only', { timeout: 60000 }, async t => {
+    const stack = await useTestStack(t);
+    const instance = (await stack.api('/instances')).data.find(entry => entry.id === 'default');
+    assert(instance.containerName, 'The stack runs Caddy in Docker mode');
+    const variables = async () => (await stack.api('/caddyfile/variables')).data;
+    const setEnvPath = async envPath => assert.equal((await stack.api('/instances/default', { method: 'PUT', body: { envPath } })).status, 200);
+
+    const fromContainer = await variables();
+    assert(fromContainer.includes('PATH'), 'The container environment is read');
+    assert(!fromContainer.includes('PRETTY_NAME'));
+
+    // The Caddy image's os-release is a real NAME=value file inside the container
+    await setEnvPath('/etc/os-release');
+    const merged = await variables();
+    assert(merged.includes('PATH') && merged.includes('PRETTY_NAME'), 'The env file is read inside the container and merged');
+    assert.deepEqual(merged, [...merged].sort());
+    assert(!merged.some(name => /alpine/i.test(name)), 'Only names are returned');
+
+    await setEnvPath('/etc/caddy/missing.env');
+    const missing = await stack.api('/caddyfile/variables');
+    assert.equal(missing.status, 500);
+    assert.equal(missing.data.code, 'ENV_FILE_READ_FAILED');
+
+    await setEnvPath('');
+    assert.deepEqual(await variables(), fromContainer, 'Clearing the env file goes back to the container environment');
+    assert.equal((await stack.api('/instances/default', { method: 'PUT', body: { envPath: '/root/.env' } })).status, 400, 'Env files follow the path rules');
+});
