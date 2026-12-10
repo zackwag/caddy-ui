@@ -71,6 +71,7 @@
         "edge-27b8005"
       ],
       "frontend": [
+        "edge-1613af7",
         "edge-91deffe",
         "edge-15617bd",
         "edge-ea3833c",
@@ -89,8 +90,7 @@
         "edge-fe01566",
         "edge-d838498",
         "edge-1ed117e",
-        "edge-950adb3",
-        "edge-454b8e8"
+        "edge-950adb3"
       ]
     },
     "beta": {
