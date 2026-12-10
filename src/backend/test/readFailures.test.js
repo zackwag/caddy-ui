@@ -135,3 +135,16 @@ describe('certificate expiry checks', () => {
         expect(warn).not.toHaveBeenCalled();
     });
 });
+
+describe('Caddyfile variables', () => {
+    afterEach(() => { delete process.env.CADDY_UI_TEST_SECRET; });
+
+    it('lists environment variable names without their values', async () => {
+        process.env.CADDY_UI_TEST_SECRET = 'hunter2';
+        const { status, body } = await request('GET', '/caddyfile/variables');
+        expect(status).toBe(200);
+        expect(body).toContain('CADDY_UI_TEST_SECRET');
+        expect(body).toEqual([...body].sort());
+        expect(JSON.stringify(body)).not.toContain('hunter2');
+    });
+});

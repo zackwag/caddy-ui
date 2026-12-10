@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { apiFetch } from "../utils/api.js";
 
 // The Caddyfile editor. `onQuit` and `isModified` back Vim's quit commands, where
 // there is something to quit.
@@ -13,6 +14,21 @@ export default function CaddyfileEditor({ value, onChange, onSave, onQuit, isMod
     const isModifiedRef = useRef(isModified);
     // Keep the current setting available while the editor module loads.
     const vimModeRef = useRef(vimMode);
+
+    const variablesRef = useRef([]);
+
+    // Completions still offer the variables the file references without these,
+    // so a failed read isn't reported.
+    useEffect(() => {
+        let cancelled = false;
+        apiFetch('/caddyfile/variables').then((names) => {
+            if (!cancelled) {
+                variablesRef.current = names;
+                viewRef.current?.setVariables(names);
+            }
+        }).catch(() => { });
+        return () => { cancelled = true; };
+    }, []);
 
     useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
     useEffect(() => { onSaveRef.current = onSave; }, [onSave]);
@@ -40,6 +56,7 @@ export default function CaddyfileEditor({ value, onChange, onSave, onQuit, isMod
                 onChange: doc => onChangeRef.current(doc), onSave: () => onSaveRef.current?.(), t,
                 onQuit: onQuit && (() => onQuitRef.current()), isModified: () => isModifiedRef.current?.() ?? false,
             });
+            view.setVariables(variablesRef.current);
             viewRef.current = view;
         }
 

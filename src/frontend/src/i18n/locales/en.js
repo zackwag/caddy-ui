@@ -841,6 +841,7 @@ export default {
         savedMarker: '(saved)',
         vsSnapshot: 'vs. {{timestamp}}',
         insertSnippet: 'Insert snippet',
+        variables: 'Variables',
         snippetCategory: {
             siteBlocks: 'Site blocks',
             directives: 'Directives',

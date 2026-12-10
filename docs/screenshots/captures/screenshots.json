@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "source": {
-    "commit": "15617bda9145da1d2783eaa06c7e3f617fa7b14f",
+    "commit": "603ecf419069a4cfba4aecec31f488a1c1152749",
     "caddyImage": "caddy:2.10.2-alpine",
     "sampleHistory": "Illustrative 24-hour uptime history seeded into backend storage; request metrics and certificates are generated live."
   },
@@ -97,7 +97,7 @@
               "x-request-id": "00000000-0000-4000-8000-000000000004"
             },
             "body": {
-              "version": "3.11.2",
+              "version": "3.11.4",
               "update": null
             }
           }
@@ -105,7 +105,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/version?frontend=3.11.2",
+            "path": "/version?frontend=3.11.4",
             "body": null
           },
           "response": {
@@ -115,7 +115,7 @@
               "x-request-id": "00000000-0000-4000-8000-000000000005"
             },
             "body": {
-              "version": "3.11.2",
+              "version": "3.11.4",
               "update": null
             }
           }
@@ -261,8 +261,8 @@
               "version": "v2.10.2",
               "uptime": "4s",
               "uptimeSeconds": 4,
-              "memAlloc": 5.4,
-              "memSys": 17.8,
+              "memAlloc": 5.2,
+              "memSys": 18.1,
               "lastReload": "2025-01-01T12:00:00.000Z",
               "lastReloadSuccess": true
             }
@@ -303,21 +303,24 @@
                 "upstream": "jellyfin:8096",
                 "server": "srv0",
                 "online": true,
-                "checkedAt": "2025-01-01T12:00:01.737Z"
+                "source": "backend-tcp",
+                "checkedAt": "2025-01-01T12:00:01.694Z"
               },
               {
                 "domain": "api.internal",
                 "upstream": "api:8080",
                 "server": "srv0",
                 "online": true,
-                "checkedAt": "2025-01-01T12:00:01.737Z"
+                "source": "backend-tcp",
+                "checkedAt": "2025-01-01T12:00:01.694Z"
               },
               {
                 "domain": "example.com",
                 "upstream": "homeassistant:8123",
                 "server": "srv0",
                 "online": true,
-                "checkedAt": "2025-01-01T12:00:01.737Z"
+                "source": "backend-tcp",
+                "checkedAt": "2025-01-01T12:00:01.694Z"
               }
             ]
           }
@@ -340,7 +343,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/caddyfile/history",
+            "path": "/caddyfile/variables",
             "body": null
           },
           "response": {
@@ -350,21 +353,45 @@
               "x-request-id": "00000000-0000-4000-8000-000000000014"
             },
             "body": [
+              "CADDY_CONFIG_PATH",
+              "CADDY_LOG_PATH",
+              "CADDY_VERSION",
+              "DEV_CADDYFILE",
+              "HOME",
+              "PATH",
+              "XDG_CONFIG_HOME",
+              "XDG_DATA_HOME"
+            ]
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/caddyfile/history",
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "content-type": "application/json; charset=utf-8",
+              "x-request-id": "00000000-0000-4000-8000-000000000015"
+            },
+            "body": [
               {
-                "filename": "Caddyfile-2026-12-09T19-51-52-496Z-00000000-0000-4000-8000-000000000015.json",
-                "timestamp": "2025-01-01T12:00:00.524Z",
-                "parent": "Caddyfile-2026-12-09T19-51-52-275Z-00000000-0000-4000-8000-000000000016.json",
+                "filename": "Caddyfile-2026-12-10T19-15-19-616Z-00000000-0000-4000-8000-000000000016.json",
+                "timestamp": "2025-01-01T12:00:00.379Z",
+                "parent": "Caddyfile-2026-12-10T19-15-19-387Z-00000000-0000-4000-8000-000000000017.json",
                 "actor": {
                   "type": "user",
-                  "id": "00000000-0000-4000-8000-000000000017",
+                  "id": "00000000-0000-4000-8000-000000000018",
                   "name": "capture-administrator"
                 },
                 "action": "caddyfile.save",
                 "outcome": "applied"
               },
               {
-                "filename": "Caddyfile-2026-12-09T19-51-52-275Z-00000000-0000-4000-8000-000000000016.json",
-                "timestamp": "2025-01-01T12:00:00.303Z",
+                "filename": "Caddyfile-2026-12-10T19-15-19-387Z-00000000-0000-4000-8000-000000000017.json",
+                "timestamp": "2025-01-01T12:00:00.150Z",
                 "parent": null,
                 "actor": null,
                 "action": null,
@@ -376,22 +403,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/caddyfile/history/Caddyfile-2026-12-09T19-51-52-496Z-00000000-0000-4000-8000-000000000015.json",
-            "body": null
-          },
-          "response": {
-            "status": 200,
-            "headers": {
-              "content-type": "text/plain; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000018"
-            },
-            "body": "{\n    admin 0.0.0.0:2019\n    auto_https disable_redirects\n    metrics\n    log {\n        output file /data/dev-caddy/logs/access.log\n        format json\n        include http.log.access\n    }\n}\n\nexample.com {\n    # Home Assistant\n    tls internal\n    log\n    reverse_proxy homeassistant:8123\n}\n\nmedia.home.arpa {\n    # Jellyfin\n    tls internal\n    log\n    reverse_proxy jellyfin:8096\n}\n\napi.internal {\n    # Internal API\n    tls internal\n    log\n    reverse_proxy api:8080\n}\n"
-          }
-        },
-        {
-          "request": {
-            "method": "GET",
-            "path": "/caddyfile/history/Caddyfile-2026-12-09T19-51-52-275Z-00000000-0000-4000-8000-000000000016.json",
+            "path": "/caddyfile/history/Caddyfile-2026-12-10T19-15-19-616Z-00000000-0000-4000-8000-000000000016.json",
             "body": null
           },
           "response": {
@@ -399,6 +411,21 @@
             "headers": {
               "content-type": "text/plain; charset=utf-8",
               "x-request-id": "00000000-0000-4000-8000-000000000019"
+            },
+            "body": "{\n    admin 0.0.0.0:2019\n    auto_https disable_redirects\n    metrics\n    log {\n        output file /data/dev-caddy/logs/access.log\n        format json\n        include http.log.access\n    }\n}\n\nexample.com {\n    # Home Assistant\n    tls internal\n    log\n    reverse_proxy homeassistant:8123\n}\n\nmedia.home.arpa {\n    # Jellyfin\n    tls internal\n    log\n    reverse_proxy jellyfin:8096\n}\n\napi.internal {\n    # Internal API\n    tls internal\n    log\n    reverse_proxy api:8080\n}\n"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/caddyfile/history/Caddyfile-2026-12-10T19-15-19-387Z-00000000-0000-4000-8000-000000000017.json",
+            "body": null
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "content-type": "text/plain; charset=utf-8",
+              "x-request-id": "00000000-0000-4000-8000-000000000020"
             },
             "body": "{\n    admin 0.0.0.0:2019\n    auto_https off\n}\n\n:80 {\n    log {\n        output file /data/dev-caddy/logs/access.log\n        format json\n    }\n    respond /health \"ok\" 200\n    respond /error \"deliberate test error\" 503\n    respond \"Caddy UI test instance: screenshots\" 200\n}\n"
           }
@@ -413,7 +440,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000020"
+              "x-request-id": "00000000-0000-4000-8000-000000000021"
             },
             "body": [
               {
@@ -492,15 +519,15 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000021"
+              "x-request-id": "00000000-0000-4000-8000-000000000022"
             },
             "body": [
               {
                 "domain": "api.internal",
                 "issuer": "internal",
                 "issuerDir": "local",
-                "validFrom": "Dec  9 19:51:51 2026 GMT",
-                "validTo": "Dec 10 07:51:51 2026 GMT",
+                "validFrom": "Dec 10 19:15:19 2026 GMT",
+                "validTo": "Dec 11 07:15:19 2026 GMT",
                 "daysRemaining": 0,
                 "isManaged": true,
                 "isInternal": true,
@@ -511,8 +538,8 @@
                 "domain": "example.com",
                 "issuer": "internal",
                 "issuerDir": "local",
-                "validFrom": "Dec  9 19:51:51 2026 GMT",
-                "validTo": "Dec 10 07:51:51 2026 GMT",
+                "validFrom": "Dec 10 19:15:19 2026 GMT",
+                "validTo": "Dec 11 07:15:19 2026 GMT",
                 "daysRemaining": 0,
                 "isManaged": true,
                 "isInternal": true,
@@ -523,8 +550,8 @@
                 "domain": "media.home.arpa",
                 "issuer": "internal",
                 "issuerDir": "local",
-                "validFrom": "Dec  9 19:51:51 2026 GMT",
-                "validTo": "Dec 10 07:51:51 2026 GMT",
+                "validFrom": "Dec 10 19:15:19 2026 GMT",
+                "validTo": "Dec 11 07:15:19 2026 GMT",
                 "daysRemaining": 0,
                 "isManaged": true,
                 "isInternal": true,
@@ -544,7 +571,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000022"
+              "x-request-id": "00000000-0000-4000-8000-000000000023"
             },
             "body": {
               "example.com": "Home Assistant",
@@ -563,7 +590,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000023"
+              "x-request-id": "00000000-0000-4000-8000-000000000024"
             },
             "body": {}
           }
@@ -578,7 +605,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000024"
+              "x-request-id": "00000000-0000-4000-8000-000000000025"
             },
             "body": {
               "homeassistant:8123": {
@@ -587,8 +614,8 @@
                 "online": 47,
                 "currentlyOnline": true,
                 "streakSeconds": 66603,
-                "firstSeen": "2024-12-31T11:59:59.776Z",
-                "lastCheckAt": "2025-01-01T11:29:59.776Z"
+                "firstSeen": "2024-12-31T11:59:59.580Z",
+                "lastCheckAt": "2025-01-01T11:29:59.580Z"
               },
               "jellyfin:8096": {
                 "pct": 97.9,
@@ -596,8 +623,8 @@
                 "online": 47,
                 "currentlyOnline": true,
                 "streakSeconds": 66603,
-                "firstSeen": "2024-12-31T11:59:59.776Z",
-                "lastCheckAt": "2025-01-01T11:29:59.776Z"
+                "firstSeen": "2024-12-31T11:59:59.580Z",
+                "lastCheckAt": "2025-01-01T11:29:59.580Z"
               },
               "api:8080": {
                 "pct": 97.9,
@@ -605,8 +632,8 @@
                 "online": 47,
                 "currentlyOnline": true,
                 "streakSeconds": 66603,
-                "firstSeen": "2024-12-31T11:59:59.776Z",
-                "lastCheckAt": "2025-01-01T11:29:59.776Z"
+                "firstSeen": "2024-12-31T11:59:59.580Z",
+                "lastCheckAt": "2025-01-01T11:29:59.580Z"
               }
             }
           }
@@ -621,7 +648,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000025"
+              "x-request-id": "00000000-0000-4000-8000-000000000026"
             },
             "body": {
               "example.com": {
@@ -630,8 +657,8 @@
                 "online": 47,
                 "currentlyOnline": true,
                 "streakSeconds": 66603,
-                "firstSeen": "2024-12-31T11:59:59.776Z",
-                "lastCheckAt": "2025-01-01T11:29:59.776Z"
+                "firstSeen": "2024-12-31T11:59:59.580Z",
+                "lastCheckAt": "2025-01-01T11:29:59.580Z"
               },
               "media.home.arpa": {
                 "pct": 97.9,
@@ -639,8 +666,8 @@
                 "online": 47,
                 "currentlyOnline": true,
                 "streakSeconds": 66603,
-                "firstSeen": "2024-12-31T11:59:59.776Z",
-                "lastCheckAt": "2025-01-01T11:29:59.776Z"
+                "firstSeen": "2024-12-31T11:59:59.580Z",
+                "lastCheckAt": "2025-01-01T11:29:59.580Z"
               },
               "api.internal": {
                 "pct": 97.9,
@@ -648,8 +675,8 @@
                 "online": 47,
                 "currentlyOnline": true,
                 "streakSeconds": 66603,
-                "firstSeen": "2024-12-31T11:59:59.776Z",
-                "lastCheckAt": "2025-01-01T11:29:59.776Z"
+                "firstSeen": "2024-12-31T11:59:59.580Z",
+                "lastCheckAt": "2025-01-01T11:29:59.580Z"
               }
             }
           }
@@ -664,19 +691,19 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000026"
+              "x-request-id": "00000000-0000-4000-8000-000000000027"
             },
             "body": {
               "lines": [
-                "{\"level\":\"info\",\"ts\":1796845912.6885693,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"33008\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"example.com\",\"uri\":\"/\",\"headers\":{\"Connection\":[\"close\"],\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"example.com\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.004146125,\"size\":2,\"status\":200,\"resp_headers\":{\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Wed, 09 Dec 2026 19:51:53 GMT\"],\"Content-Length\":[\"2\"],\"Via\":[\"1.1 Caddy\"]}}",
-                "{\"level\":\"info\",\"ts\":1796845912.7541223,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"33020\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"example.com\",\"uri\":\"/media\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"example.com\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.00176475,\"size\":2,\"status\":200,\"resp_headers\":{\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Wed, 09 Dec 2026 19:51:53 GMT\"],\"Content-Length\":[\"2\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"]}}",
-                "{\"level\":\"error\",\"ts\":1796845912.8219898,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"33036\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"example.com\",\"uri\":\"/error\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"example.com\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.001532333,\"size\":21,\"status\":503,\"resp_headers\":{\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Wed, 09 Dec 2026 19:51:53 GMT\"],\"Content-Length\":[\"21\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"]}}",
-                "{\"level\":\"info\",\"ts\":1796845912.8893514,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"33048\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"media.home.arpa\",\"uri\":\"/\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"media.home.arpa\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.001824292,\"size\":2,\"status\":200,\"resp_headers\":{\"Content-Length\":[\"2\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Date\":[\"Wed, 09 Dec 2026 19:51:53 GMT\"]}}",
-                "{\"level\":\"info\",\"ts\":1796845912.9539483,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"33056\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"media.home.arpa\",\"uri\":\"/media\",\"headers\":{\"Accept\":[\"*/*\"],\"Connection\":[\"close\"],\"User-Agent\":[\"Wget\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"media.home.arpa\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.001595041,\"size\":2,\"status\":200,\"resp_headers\":{\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Wed, 09 Dec 2026 19:51:53 GMT\"],\"Content-Length\":[\"2\"]}}",
-                "{\"level\":\"error\",\"ts\":1796845913.021969,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"33062\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"media.home.arpa\",\"uri\":\"/error\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"media.home.arpa\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.001598541,\"size\":21,\"status\":503,\"resp_headers\":{\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Wed, 09 Dec 2026 19:51:53 GMT\"],\"Content-Length\":[\"21\"]}}",
-                "{\"level\":\"info\",\"ts\":1796845913.0905137,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"33070\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"api.internal\",\"uri\":\"/\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"api.internal\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.002101583,\"size\":2,\"status\":200,\"resp_headers\":{\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Content-Length\":[\"2\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Wed, 09 Dec 2026 19:51:53 GMT\"]}}",
-                "{\"level\":\"info\",\"ts\":1796845913.1575594,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"33072\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"api.internal\",\"uri\":\"/media\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"api.internal\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.001281584,\"size\":2,\"status\":200,\"resp_headers\":{\"Server\":[\"Caddy\"],\"Date\":[\"Wed, 09 Dec 2026 19:51:53 GMT\"],\"Content-Length\":[\"2\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"]}}",
-                "{\"level\":\"error\",\"ts\":1796845913.2244809,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"33074\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"api.internal\",\"uri\":\"/error\",\"headers\":{\"Accept\":[\"*/*\"],\"Connection\":[\"close\"],\"User-Agent\":[\"Wget\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"api.internal\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.001487167,\"size\":21,\"status\":503,\"resp_headers\":{\"Server\":[\"Caddy\"],\"Date\":[\"Wed, 09 Dec 2026 19:51:53 GMT\"],\"Content-Length\":[\"21\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Content-Type\":[\"text/plain; charset=utf-8\"]}}"
+                "{\"level\":\"info\",\"ts\":1796930120.0882883,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"35398\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"example.com\",\"uri\":\"/\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"example.com\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.003994834,\"size\":2,\"status\":200,\"resp_headers\":{\"Content-Length\":[\"2\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Thu, 10 Dec 2026 19:15:20 GMT\"]}}",
+                "{\"level\":\"info\",\"ts\":1796930120.1575453,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"35410\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"example.com\",\"uri\":\"/media\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"example.com\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.00140325,\"size\":2,\"status\":200,\"resp_headers\":{\"Content-Length\":[\"2\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Thu, 10 Dec 2026 19:15:20 GMT\"]}}",
+                "{\"level\":\"error\",\"ts\":1796930120.2209628,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"35418\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"example.com\",\"uri\":\"/error\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"example.com\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.000956167,\"size\":21,\"status\":503,\"resp_headers\":{\"Content-Length\":[\"21\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Thu, 10 Dec 2026 19:15:20 GMT\"]}}",
+                "{\"level\":\"info\",\"ts\":1796930120.285904,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"35424\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"media.home.arpa\",\"uri\":\"/\",\"headers\":{\"Accept\":[\"*/*\"],\"Connection\":[\"close\"],\"User-Agent\":[\"Wget\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"media.home.arpa\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.00130275,\"size\":2,\"status\":200,\"resp_headers\":{\"Date\":[\"Thu, 10 Dec 2026 19:15:20 GMT\"],\"Content-Length\":[\"2\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"]}}",
+                "{\"level\":\"info\",\"ts\":1796930120.348686,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"35432\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"media.home.arpa\",\"uri\":\"/media\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"media.home.arpa\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.000906,\"size\":2,\"status\":200,\"resp_headers\":{\"Date\":[\"Thu, 10 Dec 2026 19:15:20 GMT\"],\"Content-Length\":[\"2\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"]}}",
+                "{\"level\":\"error\",\"ts\":1796930120.4127166,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"35434\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"media.home.arpa\",\"uri\":\"/error\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"media.home.arpa\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.000714958,\"size\":21,\"status\":503,\"resp_headers\":{\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Thu, 10 Dec 2026 19:15:21 GMT\"],\"Content-Length\":[\"21\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"]}}",
+                "{\"level\":\"info\",\"ts\":1796930120.4769135,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"35446\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"api.internal\",\"uri\":\"/\",\"headers\":{\"Connection\":[\"close\"],\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"api.internal\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.0010075,\"size\":2,\"status\":200,\"resp_headers\":{\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Thu, 10 Dec 2026 19:15:21 GMT\"],\"Content-Length\":[\"2\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"]}}",
+                "{\"level\":\"info\",\"ts\":1796930120.5366147,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"35460\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"api.internal\",\"uri\":\"/media\",\"headers\":{\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"],\"Connection\":[\"close\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"api.internal\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.000684083,\"size\":2,\"status\":200,\"resp_headers\":{\"Content-Length\":[\"2\"],\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"],\"Date\":[\"Thu, 10 Dec 2026 19:15:21 GMT\"]}}",
+                "{\"level\":\"error\",\"ts\":1796930120.5965092,\"logger\":\"http.log.access\",\"msg\":\"handled request\",\"request\":{\"remote_ip\":\"127.0.0.1\",\"remote_port\":\"35462\",\"client_ip\":\"127.0.0.1\",\"proto\":\"HTTP/1.1\",\"method\":\"GET\",\"host\":\"api.internal\",\"uri\":\"/error\",\"headers\":{\"Connection\":[\"close\"],\"User-Agent\":[\"Wget\"],\"Accept\":[\"*/*\"]},\"tls\":{\"resumed\":false,\"version\":772,\"cipher_suite\":4865,\"proto\":\"\",\"server_name\":\"api.internal\"}},\"bytes_read\":0,\"user_id\":\"\",\"duration\":0.000670167,\"size\":21,\"status\":503,\"resp_headers\":{\"Content-Type\":[\"text/plain; charset=utf-8\"],\"Server\":[\"Caddy\"],\"Date\":[\"Thu, 10 Dec 2026 19:15:21 GMT\"],\"Content-Length\":[\"21\"],\"Via\":[\"1.1 Caddy\"],\"Alt-Svc\":[\"h3=\\\":443\\\"; ma=2592000\"]}}"
               ],
               "path": "/data/dev-caddy/logs/access.log"
             }
@@ -692,7 +719,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000027"
+              "x-request-id": "00000000-0000-4000-8000-000000000028"
             },
             "body": {
               "enabled": true,
@@ -714,7 +741,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000028"
+              "x-request-id": "00000000-0000-4000-8000-000000000029"
             },
             "body": {
               "ok": true,
@@ -725,13 +752,13 @@
                 "4xx": 0,
                 "5xx": 3
               },
-              "avgResponseMs": 2,
+              "avgResponseMs": 1,
               "p50": 5,
               "p95": 5,
               "p99": 5,
-              "rps": 1.8,
-              "uptimeSeconds": 5,
-              "scrapedAt": "2025-01-01T12:00:02.793Z"
+              "rps": 2.25,
+              "uptimeSeconds": 4,
+              "scrapedAt": "2025-01-01T12:00:02.179Z"
             }
           }
         },
@@ -745,7 +772,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000029"
+              "x-request-id": "00000000-0000-4000-8000-000000000030"
             },
             "body": {
               "enabled": true
@@ -762,7 +789,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000030"
+              "x-request-id": "00000000-0000-4000-8000-000000000031"
             },
             "body": {
               "enabled": true,
@@ -814,7 +841,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000031"
+              "x-request-id": "00000000-0000-4000-8000-000000000032"
             },
             "body": {
               "events": {
@@ -1048,7 +1075,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000032"
+              "x-request-id": "00000000-0000-4000-8000-000000000033"
             },
             "body": {
               "default": {
@@ -1067,7 +1094,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000033"
+              "x-request-id": "00000000-0000-4000-8000-000000000034"
             },
             "body": [
               "srv0"
@@ -1084,7 +1111,7 @@
             "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
-              "x-request-id": "00000000-0000-4000-8000-000000000034"
+              "x-request-id": "00000000-0000-4000-8000-000000000035"
             },
             "body": [
               "srv0",

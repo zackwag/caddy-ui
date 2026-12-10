@@ -120,6 +120,7 @@ test('production CSP blocks script injection and keeps HTTP and HTTPS UI feature
                         case '/status': return json({ online: true, servers: [] });
                         case '/caddyfile': return route.fulfill({ contentType: 'text/plain', body: ':80 {\n respond "CSP editor"\n}\n' });
                         case '/caddyfile/history': return json([]);
+                        case '/caddyfile/variables': return json([]);
                         case '/logs/config': return json({ enabled: true, path: '/var/log/caddy/access.log', rollSize: '50mb', rollKeep: 5, format: 'json', level: 'INFO' });
                         case '/logs': return json({ lines: ['CSP snapshot'] });
                         case '/logs/stream': return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"line":"CSP live delivery"}\n\n' });

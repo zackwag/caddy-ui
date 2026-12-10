@@ -96,6 +96,7 @@ export function captureScreenshots({ output = resolve(import.meta.dirname, 'capt
 
         // Caddyfile.
         requests.push(await successful('/caddyfile'));
+        requests.push(await successful('/caddyfile/variables'));
         const history = await successful('/caddyfile/history');
         requests.push(history);
         for (const entry of history.response.body) {
