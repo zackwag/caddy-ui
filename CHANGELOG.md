@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.11.4](https://github.com/zackwag/caddy-ui/compare/v3.11.3...v3.11.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* use Caddy active health for isolated upstreams ([#621](https://github.com/zackwag/caddy-ui/issues/621)) ([58da5c1](https://github.com/zackwag/caddy-ui/commit/58da5c13ccdc6b2fd75c46c3c4bb83f0c880b50f))
+
 ## [3.11.3](https://github.com/zackwag/caddy-ui/compare/v3.11.2...v3.11.3) (2026-12-10)
 
 
