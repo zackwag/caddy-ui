@@ -81,7 +81,7 @@ instances, administrator login, and responsive dark/light themes.
 - **Logs** — Live SSE streaming, keyword/severity filters, export, and access-log configuration
 - **Metrics** — Request counts, RPS, response times, status codes and p50/p95/p99 latency from Caddy's Prometheus endpoint
 - **Uptime** — Upstream state, uptime and history sampled every 30 seconds. Optional route checks request sites through Caddy every 5 minutes (`caddy-ui-route-check`), detecting 5xx responses, timeouts and invalid TLS certificates; Caddy's local CA is trusted automatically. Failures show their cause, and individual routes can be skipped. Route checks default to off because they add access-log entries and request metrics.
-- **Notifications** — ntfy, Discord, Slack, Pushover or custom webhooks for upstream/route state changes and expiring certificates or API tokens, with trigger controls and debounce. Route alerts require route checks. LAN/Docker destinations work; loopback and link-local addresses are blocked, and redirects are not followed.
+- **Notifications** — ntfy, Discord, Slack, Pushover, Gotify or custom webhooks for upstream/route state changes and expiring certificates or API tokens, with trigger controls and debounce. Route alerts require route checks. LAN/Docker destinations work; loopback and link-local addresses are blocked, and redirects are not followed.
 - **Themes** — 13 dark and 13 light palettes, independent dark/light selections, a first-run picker, and [custom themes](https://zackwag.github.io/caddy-ui/themes.html#custom-themes) in `THEMES_PATH`. Preferences persist in `settings.json`.
 - **Navigation** — Browser history, bookmarks and filtered deep links (e.g. `/routes?filter=srv0`)
 - **Authentication** — Persistent administrator credentials, cookie sessions, CSRF protection and recovery keys
@@ -539,7 +539,7 @@ See the [API reference](https://zackwag.github.io/caddy-ui/api.html) for endpoin
 | `GET` | `/api/caddyfile/history/:filename` | Read a specific snapshot |
 | `GET` | `/api/caddyfile/history/:filename/changes` | Read before/after file and live-JSON data for an external observation |
 | `DELETE` | `/api/caddyfile/history/:filename` | Delete a snapshot |
-| `GET` | `/api/routes` | List all routes across all HTTP servers |
+| `GET` | `/api/routes` | List all routes across all HTTP servers, with where each comes from and which edits it supports |
 | `POST` | `/api/routes` | Add a reverse proxy route |
 | `PATCH` | `/api/routes/:id` | Update a UI-managed route by ID |
 | `DELETE` | `/api/routes/:id` | Remove a route and its Caddyfile block |
@@ -561,6 +561,8 @@ See the [API reference](https://zackwag.github.io/caddy-ui/api.html) for endpoin
 | `DELETE` | `/api/server-names/:id` | Remove a server label |
 | `GET` | `/api/notifications/config` | Read notification settings |
 | `PUT` | `/api/notifications/config` | Update notification settings |
+| `GET` | `/api/notifications/events` | List notification events with their default title, message, priority and variables |
+| `POST` | `/api/notifications/preview` | Render an event's title and message with sample data, and validate an override, without sending |
 | `POST` | `/api/notifications/test` | Send a test notification |
 | `GET` | `/api/audit` | Read the administrative action log, newest first |
 <!-- ANCHOR_END: api-endpoints -->

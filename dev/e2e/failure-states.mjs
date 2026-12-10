@@ -10,12 +10,13 @@ import { apiSignIn, useAuthBrowserFixture } from './fixture.mjs';
 const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const failure = route => json(route, { error: 'Operation failed', code: 'INTERNAL_ERROR' }, 500);
 
-const ROUTES = {
-    srv0: { listen: [':443'], routes: [
-        { '@id': 'hostless', match: [{ path: ['/'] }], handle: [{ handler: 'reverse_proxy', upstreams: [{ dial: 'a:1' }] }] },
-        { '@id': 'hosted', match: [{ host: ['app.example.com'] }], handle: [{ handler: 'reverse_proxy', upstreams: [{ dial: 'b:2' }] }] },
-    ] },
-};
+// Two UI-managed routes, as GET /api/routes summarizes them
+const managedRoute = (id, hosts, upstream) => ({
+    server: 'srv0', hosts, upstreams: [upstream],
+    check: hosts.length ? { host: hosts[0], scheme: 'https', port: 443 } : null,
+    source: 'managed', managed: { id, domain: hosts.join(', '), upstream, stripPrefix: '' }, operations: ['edit', 'delete'],
+});
+const ROUTES = [managedRoute('hostless', [], 'a:1'), managedRoute('hosted', ['app.example.com'], 'b:2')];
 
 async function setup(t, settings = {}) {
     const f = await useAuthBrowserFixture(t);
@@ -29,7 +30,7 @@ async function setup(t, settings = {}) {
 }
 
 async function mockRoutes(page) {
-    await page.route('**/api/routes', route => json(route, Object.entries(ROUTES).flatMap(([name, server]) => server.routes.map(r => ({ ...r, _server: name })))));
+    await page.route('**/api/routes', route => json(route, ROUTES));
     await page.route('**/api/route-notes', route => json(route, {}));
     await page.route('**/api/health/uptime*', route => json(route, {}));
     await page.route('**/api/routes/maintenance', route => json(route, {}));
@@ -97,6 +98,31 @@ test('route edits: hostless routes have no title field, Escape keeps unsaved edi
 
     assert.equal(tlsRequested, true);
     assert.equal(await page.locator('.toast').filter({ hasText: /certificate/i }).count(), 0);
+});
+
+test('a route Caddy loaded from outside the Caddyfile offers only its title', { timeout: 90000 }, async t => {
+    const f = await setup(t);
+    const { page } = f;
+    await mockRoutes(page);
+    const external = { ...managedRoute('unused', ['api-loaded.example.com'], 'c:3'), source: 'config', managed: null, operations: [] };
+    await page.route('**/api/routes', route => json(route, [external]));
+    const siteBlockReads = [];
+    page.on('request', request => {
+        if (new URL(request.url()).pathname.startsWith('/api/routes/caddyfile/')) {
+            siteBlockReads.push(request.url());
+        }
+    });
+    await page.goto(f.origin + '/routes');
+    const row = page.locator('tbody tr', { hasText: 'api-loaded.example.com' });
+    await row.getByRole('button', { name: 'Edit Route' }).click();
+    const modal = page.getByRole('dialog', { name: 'Edit Route' });
+    await modal.getByText("No Caddyfile site block matches this route's hosts", { exact: false }).waitFor();
+    assert.equal(await modal.getByPlaceholder('e.g. Home Assistant').count(), 1);
+    assert.equal(await modal.locator('.cm-editor').count(), 0);
+    assert.equal(await modal.getByRole('button', { name: 'Delete' }).count(), 0);
+    assert.equal(await row.getByRole('button', { name: 'Enable maintenance' }).count(), 0);
+    assert.equal(await row.getByRole('button', { name: 'Delete' }).count(), 0);
+    assert.deepEqual(siteBlockReads, []);
 });
 
 test('the fast route-status poll stops after one route-check round', { timeout: 120000 }, async t => {

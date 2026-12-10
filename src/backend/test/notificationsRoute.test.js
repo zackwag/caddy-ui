@@ -80,3 +80,74 @@ describe('authentication notification configuration', () => {
         expect((await (await fetch(configUrl)).json()).triggers.authentication).toBe(true);
     });
 });
+
+describe('notification overrides', () => {
+    const configUrl = () => testUrl.replace('/test', '/config');
+    const put = async body => {
+        const response = await fetch(configUrl(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        return { status: response.status, body: await response.json() };
+    };
+    const base = { enabled: true, provider: 'ntfy', ntfy: { url: 'http://ntfy/alerts' } };
+
+    it('rejects unusable overrides with the reason for each, and keeps the saved configuration', async () => {
+        await put({ ...base, overrides: { test: { title: 'Saved' } } });
+        const { status, body } = await put({ ...base, overrides: { test: { title: '{rotue}', priority: 'urgent' }, 'upstream.exploded': {} } });
+        expect(status).toBe(400);
+        expect(body.code).toBe('VALIDATION_FAILED');
+        expect(body.errors).toEqual([
+            { event: 'test', field: 'title', reason: 'unknownVariable', variables: ['rotue'] },
+            { event: 'test', field: 'priority', reason: 'invalidPriority' },
+            { event: 'upstream.exploded', reason: 'unknownEvent' },
+        ]);
+        expect((await (await fetch(configUrl())).json()).overrides).toEqual({ test: { title: 'Saved' } });
+    });
+
+    it('saves overrides that survive a restart, and the test notification uses them', async () => {
+        const overrides = { test: { title: 'Hello from caddy/ui', priority: 'high' }, 'route.offline': { message: '{route}: {failure}' } };
+        expect((await put({ ...base, overrides })).body.overrides).toEqual(overrides);
+
+        const { loadNotificationConfig } = await import('../src/notificationConfig.js');
+        expect((await loadNotificationConfig()).overrides).toEqual(overrides);
+
+        await sendTest();
+        expect(sendNotification.mock.calls[0][1]).toEqual({ title: 'Hello from caddy/ui', message: 'Notifications are working correctly.', priority: 'high' });
+    });
+
+    it('resets an override when it is left out', async () => {
+        await put({ ...base, overrides: { test: { title: 'Custom' } } });
+        expect((await put({ ...base, overrides: {} })).body.overrides).toEqual({});
+    });
+
+    it('ignores an unusable stored override instead of failing to load', async () => {
+        await writeFile(process.env.NOTIFICATIONS_CONFIG_PATH, JSON.stringify({ ...base, overrides: { test: { title: 'Kept', message: '{secret}' }, 'gone.event': { title: 'x' } } }));
+        const { loadNotificationConfig } = await import('../src/notificationConfig.js');
+        expect((await loadNotificationConfig()).overrides).toEqual({ test: { title: 'Kept' } });
+    });
+});
+
+describe('notification template editor support', () => {
+    const url = path => testUrl.replace('/test', path);
+
+    it('lists every event with its defaults, the priorities and the limits', async () => {
+        const { NOTIFICATION_EVENTS, PRIORITIES, TEMPLATE_LIMITS } = await import('../src/notificationEvents.js');
+        expect(await (await fetch(url('/events'))).json()).toEqual({ events: NOTIFICATION_EVENTS, priorities: PRIORITIES, limits: TEMPLATE_LIMITS });
+    });
+
+    it('previews a template with sample data and sends nothing', async () => {
+        const response = await fetch(url('/preview'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ event: 'upstream.offline', override: { message: '{label} down', priority: 'urgent' } }) });
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({
+            alert: { title: 'Upstream offline', message: 'app.example.com (10.0.0.5:8080) down', priority: 'high' },
+            errors: [{ event: 'upstream.offline', field: 'priority', reason: 'invalidPriority' }],
+        });
+        expect(sendNotification).not.toHaveBeenCalled();
+    });
+
+    it.each([undefined, 'upstream.exploded', '__proto__', 'constructor'])('refuses to preview the event %s', async event => {
+        const response = await fetch(url('/preview'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event }) });
+        expect(response.status).toBe(400);
+        expect((await response.json()).code).toBe('VALIDATION_FAILED');
+    });
+});
+

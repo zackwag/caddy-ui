@@ -1,20 +1,38 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { request } from 'node:https';
+import { promisify } from 'node:util';
 import test from 'node:test';
 import { EXAMPLE_SITES, createExampleInstance } from '../dev-caddy/examples.mjs';
 import { defaultCaddyfile, until } from '../dev-caddy/harness.mjs';
 import { FixtureScope } from './lifecycle.mjs';
 import { acquireHarness, waitForHttp } from './stack.mjs';
 
-function requestSite(url, ca, domain, signal) {
+async function requestSite(url, ca, domain, signal, containerName) {
     // HTTP readiness and a CA certificate don't prove that Caddy has issued
     // this hostname's leaf certificate yet. Retry only startup transport
     // failures; CA/hostname validation and HTTP assertions retain their
     // normal failures.
     const starting = error => ['ECONNREFUSED', 'ECONNRESET'].includes(error.code)
         || (error.code === 'EPROTO' && /alert internal error|SSL alert number 80/.test(error.message));
-    return until(remaining => requestReadySite(url, ca, domain, signal, Math.min(5000, remaining)), () => true,
-        { signal, intervalMs: 50, retry: starting, message: `${domain} was not served over HTTPS` });
+    try {
+        return await until(remaining => requestReadySite(url, ca, domain, signal, Math.min(5000, remaining)), () => true,
+            { signal, intervalMs: 50, retry: starting, message: `${domain} was not served over HTTPS` });
+    } catch (error) {
+        // The handshake only says no certificate was served; Caddy's TLS log
+        // says why, which CI otherwise doesn't keep (#436)
+        error.message += `\nCaddy TLS log:\n${await tlsLog(containerName)}`;
+        throw error;
+    }
+}
+
+async function tlsLog(containerName) {
+    try {
+        const { stdout, stderr } = await promisify(execFile)('docker', ['logs', '--tail', '300', containerName], { maxBuffer: 4 * 1024 * 1024 });
+        return `${stdout}${stderr}`.split('\n').filter(line => line.includes('"logger":"tls')).slice(-25).join('\n') || '(no tls entries)';
+    } catch (error) {
+        return `(unavailable: ${error.message})`;
+    }
 }
 
 function requestReadySite(url, ca, domain, signal, timeout) {
@@ -45,7 +63,7 @@ test('shared real examples serve trusted TLS and preserve edited or retained Cad
     const { root_certificate: ca } = await caResponse.json();
     assert(ca);
     for (const site of EXAMPLE_SITES) {
-        const response = await requestSite(info.httpsUrl, ca, site.domain, scope.signal);
+        const response = await requestSite(info.httpsUrl, ca, site.domain, scope.signal, info.instance.containerName);
         assert.equal(response.status, 200);
         assert.equal(response.body, 'OK');
     }
@@ -63,7 +81,7 @@ test('shared real examples serve trusted TLS and preserve edited or retained Cad
     info = await create('default');
     await ready(info);
     assert.equal(await harness.readConfig('default'), edited);
-    assert.equal((await requestSite(info.httpsUrl, ca, 'example.com', scope.signal)).status, 200, 'The original local CA survives recreation');
+    assert.equal((await requestSite(info.httpsUrl, ca, 'example.com', scope.signal, info.instance.containerName)).status, 200, 'The original local CA survives recreation');
 
     // An upstream IP change can't be followed into preserved edits; it warns.
     const address = edited.match(/reverse_proxy (\S+):8123/)[1];

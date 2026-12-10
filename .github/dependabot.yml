@@ -3,6 +3,10 @@ updates:
   # Commit prefixes follow release impact: release-please cuts a release for
   # chore, but not for build or ci. Runtime dependencies ship in the Docker
   # images, so they release; dev dependencies and workflow actions don't.
+  #
+  # Minor and patch updates are grouped per directory and dependency type, so
+  # each group keeps one prefix and a week's updates run CI once per group
+  # rather than once per package (#436). Major updates still get their own PR.
   - package-ecosystem: "npm"
     directory: "/src/backend"
     schedule:
@@ -11,6 +15,13 @@ updates:
       prefix: "chore"
       prefix-development: "build"
       include: "scope"
+    groups:
+      production:
+        dependency-type: "production"
+        update-types: ["minor", "patch"]
+      development:
+        dependency-type: "development"
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "npm"
     directory: "/src/frontend"
@@ -26,6 +37,12 @@ updates:
         patterns:
           - "react"
           - "react-dom"
+      production:
+        dependency-type: "production"
+        update-types: ["minor", "patch"]
+      development:
+        dependency-type: "development"
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "npm"
     directory: "/dev"
@@ -40,6 +57,8 @@ updates:
         patterns:
           - "react"
           - "react-dom"
+      minor-and-patch:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "npm"
     directory: "/docs"
@@ -48,6 +67,9 @@ updates:
     commit-message:
       prefix: "build"
       include: "scope"
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -56,3 +78,6 @@ updates:
     commit-message:
       prefix: "ci"
       include: "scope"
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]

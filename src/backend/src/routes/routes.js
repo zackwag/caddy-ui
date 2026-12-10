@@ -6,16 +6,16 @@ import { caddyfileTitlesEnabled, extractTitleComment, injectTitleComment } from 
 import logger from '../logger.js';
 import { addManagedRoute, changeSite, deleteManagedRoute, updateManagedRoute } from '../managedRoutes.js';
 import { getServers } from '../observations.js';
-import { getListenPort } from '../routeChecks.js';
+import { listRoutes } from '../routeSummaries.js';
 import maintenanceRouter from './maintenance.js';
 
 const router = Router();
 
 router.use(maintenanceRouter);
 
-// GET /api/routes -- an empty list means Caddy has no HTTP routes. When the
-// config can't be read the request fails, so an outage never looks empty.
-// `_listenPort` is the port route checks use, null when they skip the server.
+// GET /api/routes -- what each route is (routeSummaries.js). An empty list
+// means Caddy has no HTTP routes. When the config can't be read the request
+// fails, so an outage never looks empty.
 router.get('/', async (req, res) => {
     let servers;
     try {
@@ -23,8 +23,7 @@ router.get('/', async (req, res) => {
     } catch (err) {
         throw asAppError(err, 'CADDY_CONFIG_UNAVAILABLE', { instanceId: req.instance.id });
     }
-    res.json(Object.entries(servers).flatMap(([serverName, server]) =>
-        (server.routes || []).map(route => ({ ...route, _server: serverName, _listenPort: getListenPort(server) }))));
+    res.json(await listRoutes(req.instance, servers));
 });
 
 function requireTarget(req, res, next) {

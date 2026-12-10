@@ -1,14 +1,10 @@
-// Helpers for reading routes from the live admin API config
-// (/config/apps/http/servers/*/routes), shared by the Routes and Metrics views.
-
-export function getRouteHosts(route) {
-    return route.match?.find(m => m.host)?.host || [];
-}
+// Helpers for the routes GET /api/routes lists (backend routeSummaries.js),
+// shared by the Routes and Metrics views.
 
 // What a route's notes and maintenance are stored under: its hosts, or '' when
 // it has none.
 export function getRouteHost(route) {
-    return getRouteHosts(route).join(", ");
+    return route.hosts.join(", ");
 }
 
 // Display only: never feed this fallback into the saved title or Caddyfile.
@@ -16,7 +12,7 @@ export function getRouteTitle(route, title) {
     if (title) {
         return title;
     }
-    const [host] = getRouteHosts(route);
+    const [host] = route.hosts;
     if (!host) {
         return '';
     }
@@ -27,40 +23,6 @@ export function getRouteTitle(route, title) {
         return '';
     }
     return labels[0];
-}
-
-// The host route checks request the route by (backend routeChecks.js
-// collectRouteTargets): its first host, unless that's a wildcard or placeholder.
-function getRouteCheckHost(route) {
-    // Route checks skip a server without a TCP listen port (unix sockets, HTTP/3 only)
-    if (route._listenPort === null) {
-        return null;
-    }
-    const [host] = getRouteHosts(route);
-    return host && !host.includes("*") && !host.includes("{") ? host : null;
-}
-
-// Every reverse_proxy dial in the route, including ones nested in subroutes.
-export function getRouteUpstreams(route) {
-    const dials = [];
-    function walk(handles) {
-        for (const h of handles || []) {
-            if (h.handler === 'reverse_proxy' && h.upstreams) {
-                for (const u of h.upstreams) {
-                    if (u.dial) {
-                        dials.push(u.dial);
-                    }
-                }
-            }
-            if (h.routes) {
-                for (const r of h.routes) {
-                    walk(r.handle);
-                }
-            }
-        }
-    }
-    walk(route.handle);
-    return dials;
 }
 
 // What each route status is called, wherever it's shown. A route in maintenance
@@ -94,8 +56,8 @@ function upstreamsStatus(upstreams, uptime) {
 // upstreams. Uptime and history follow a route's first upstream, while status
 // considers all of them.
 export function getRouteStatus(route, { uptime, routeUptime, routeChecks, excludes }) {
-    const upstreams = getRouteUpstreams(route);
-    const probeHost = routeChecks ? getRouteCheckHost(route) : null;
+    const { upstreams } = route;
+    const probeHost = routeChecks ? route.check?.host ?? null : null;
     const excluded = !!probeHost && excludes.has(probeHost.toLowerCase());
     const checkHost = excluded ? null : probeHost;
     const stats = (checkHost ? routeUptime[checkHost] : uptime[upstreams[0]]) || null;

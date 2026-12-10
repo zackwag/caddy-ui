@@ -9,7 +9,7 @@ import { DEFAULT_SETTINGS } from "../settings.js";
 import { apiFetch } from "../utils/api.js";
 import { localizeError } from "../utils/errorMessages.js";
 import { formatPercent } from "../utils/format.js";
-import { compareUptime, getRouteHost, getRouteHosts, getRouteTitle, getRouteUpstreams, STATUS_LABEL_KEYS } from "../utils/routes.js";
+import { compareUptime, getRouteHost, getRouteTitle, STATUS_LABEL_KEYS } from "../utils/routes.js";
 import CaddyfileEditor from "./CaddyfileEditor.jsx";
 import HealthDot from "./HealthDot.jsx";
 import { UtilityIcon } from "./Icons.jsx";
@@ -42,7 +42,7 @@ function RouteFields({ form, setForm, autoFocus = false }) {
     );
 }
 
-function EditModal({ route, initialNote, canTitle, isCaddyfileManaged, siteBlockFailed, initialContent, titleNeedsMigration, inMaintenance, onSave, onDelete, onClose, theme, editorVim }) {
+function EditModal({ route, initialNote, canTitle, isCaddyfileManaged, notice, initialContent, titleNeedsMigration, inMaintenance, onSave, onDelete, onClose, theme, editorVim }) {
     const { t } = useTranslation();
     const [form, setForm] = useState({
         domain: route.domain,
@@ -83,13 +83,13 @@ function EditModal({ route, initialNote, canTitle, isCaddyfileManaged, siteBlock
                     <UtilityIcon name="wrench" /> {t("routes.maintenanceEditHint")}
                 </div>
             )}
-            {isCaddyfileManaged && !siteBlockFailed && inMaintenance === null && (
+            {isCaddyfileManaged && !notice && inMaintenance === null && (
                 <div className="modal-hint" style={{ marginTop: 12 }}>{t("routes.maintenanceUnknownHint")}</div>
             )}
 
-            {isCaddyfileManaged && siteBlockFailed ? (
+            {isCaddyfileManaged && notice ? (
                 <div className="modal-hint" style={{ marginTop: 12, padding: "12px 14px", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 4 }}>
-                    <Trans i18nKey="routes.caddyfileLoadFailed" components={{ strong: <strong /> }} />
+                    <Trans i18nKey={notice} components={{ strong: <strong /> }} />
                 </div>
             ) : isCaddyfileManaged && inMaintenance === false ? (
                 <>
@@ -106,12 +106,12 @@ function EditModal({ route, initialNote, canTitle, isCaddyfileManaged, siteBlock
             )}
 
             <div className="btn-row" style={{ justifyContent: "space-between" }}>
-                {isCaddyfileManaged && !siteBlockFailed ? (
+                {isCaddyfileManaged && !notice ? (
                     <button className="btn btn-danger" onClick={onDelete}>{t("common.delete")}</button>
                 ) : <span />}
                 <div className="btn-row">
                     <button className="btn btn-ghost" onClick={onClose}>{t("common.close")}</button>
-                    <button className="btn btn-primary" onClick={handleSave} disabled={siteBlockFailed ? saving : (!canSave || saving)}>{saving ? t("common.saving") : t("common.save")}</button>
+                    <button className="btn btn-primary" onClick={handleSave} disabled={notice ? saving : (!canSave || saving)}>{saving ? t("common.saving") : t("common.save")}</button>
                 </div>
             </div>
         </Modal>
@@ -134,6 +134,12 @@ function NewRouteModal({ onSave, onClose }) {
         </Modal>
     );
 }
+
+// Why a route's own content can't be edited here, by its source.
+const READ_ONLY_NOTICES = { config: "routes.notInCaddyfile", unknown: "routes.caddyfileUnreadable" };
+const LOAD_FAILED_NOTICE = { caddyfile: "routes.caddyfileLoadFailed" };
+// The operations (routeSummaries.js) that put a button on a route's row.
+const ROW_OPERATIONS = ["edit", "maintenance"];
 
 // In the order the settings list them; each is labeled by its header.
 const TOGGLEABLE_COLUMNS = Object.keys(DEFAULT_SETTINGS.routeColumns);
@@ -215,8 +221,8 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
     };
 
     const handleEditSave = async ({ form, title, content }) => {
-        const { domain, id, isCaddyfileManaged, siteBlockFailed } = editModal;
-        const editsSiteBlock = isCaddyfileManaged && !siteBlockFailed;
+        const { domain, id, isCaddyfileManaged, notice } = editModal;
+        const editsSiteBlock = isCaddyfileManaged && !notice;
         try {
             if (editsSiteBlock) {
                 const result = await apiFetch(`/routes/caddyfile/${encodeURIComponent(domain)}`, { method: "PATCH", json: { content, title } });
@@ -230,7 +236,7 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
             const titleInSiteBlock = editsSiteBlock && editModal.caddyfileTitle !== null;
             if (domain && !titleInSiteBlock && !(notesError && !title.trim())) {
                 await saveNote(domain, title);
-                if (siteBlockFailed) {
+                if (notice) {
                     toast.success(t("routes.titleSaved"));
                 }
             }
@@ -267,19 +273,19 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
 
     const getTitle = route => getRouteTitle(route, notes[getRouteHost(route)]);
 
-    const getUpstream = (route) => getRouteUpstreams(route).join(", ");
+    const getUpstream = (route) => route.upstreams.join(", ");
 
-    const getStripPrefix = (route) => (route.match?.find(m => m.path)?.path?.[0] || "").replace("/*", "");
-
+    // The backend says what each route supports (routeSummaries.js). Only a
+    // site block's content is loaded here; any other route edits only its title.
     const openEdit = async (route) => {
         const domain = getRouteHost(route);
-        const id = route["@id"] || null;
+        const id = route.managed?.id ?? null;
         const isCaddyfileManaged = !id;
 
         let content = "";
         let caddyfileTitle = null;
-        let siteBlockFailed = false;
-        if (isCaddyfileManaged) {
+        let notice = READ_ONLY_NOTICES[route.source] ?? null;
+        if (route.source === "caddyfile") {
             try {
                 const result = await apiFetch(`/routes/caddyfile/${encodeURIComponent(domain)}`);
                 content = result.content || "";
@@ -287,18 +293,18 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
                     caddyfileTitle = result.title;
                 }
             } catch {
-                siteBlockFailed = true;
+                notice = LOAD_FAILED_NOTICE[route.source];
             }
         }
 
         setEditModal({
-            route: { domain, upstream: getUpstream(route), stripPrefix: getStripPrefix(route) },
+            route: route.managed ?? { domain, upstream: "", stripPrefix: "" },
             id,
             domain,
             isCaddyfileManaged,
             content,
             caddyfileTitle,
-            siteBlockFailed,
+            notice,
         });
     };
 
@@ -349,14 +355,14 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
     const routesMaint = routeStatuses.filter(s => s.status === "maintenance").length;
     const routesOnline = routeStatuses.filter(s => s.status === "online").length;
 
-    const serverText = (r) => serverLabels[r._server] || r._server || "";
+    const serverText = (r) => serverLabels[r.server] || r.server;
 
     const filtered = routes.filter(r => {
         if (!search) {
             return true;
         }
         const q = search.toLowerCase();
-        return getRouteHost(r).toLowerCase().includes(q) || getUpstream(r).toLowerCase().includes(q) || getTitle(r).toLowerCase().includes(q) || (r._server || "").toLowerCase().includes(q) || serverText(r).toLowerCase().includes(q);
+        return getRouteHost(r).toLowerCase().includes(q) || getUpstream(r).toLowerCase().includes(q) || getTitle(r).toLowerCase().includes(q) || r.server.toLowerCase().includes(q) || serverText(r).toLowerCase().includes(q);
     });
 
     const byText = text => (a, b) => text(a).localeCompare(text(b));
@@ -427,14 +433,15 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
                                 <tbody>
                                     {sorted.map((r, i) => {
                                         const domain = getRouteHost(r);
-                                        const hosts = getRouteHosts(r);
+                                        const { hosts, operations } = r;
+                                        const [canEdit, canMaintain] = ROW_OPERATIONS.map(operation => operations.includes(operation));
                                         const upstream = getUpstream(r);
-                                        const hasId = !!r["@id"];
+                                        const id = r.managed?.id;
                                         const note = notes[domain];
                                         const title = getTitle(r);
                                         const routeStatus = statusOf(r);
                                         return (
-                                            <tr key={r["@id"] || i}>
+                                            <tr key={id || i}>
                                                 {routeColumns.status && (
                                                     <td
                                                         className={`col-status${routeStatus.history ? " col-status--clickable" : ""}`}
@@ -466,15 +473,15 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
                                                 )}
                                                 {routeColumns.server && (
                                                     <td
-                                                        className={`mono cell-muted${r._server ? " server-cell--filterable" : ""}`}
-                                                        onClick={() => r._server && setSearch(r._server)}
-                                                        title={r._server ? t("routes.serverFilterTitle", { id: r._server }) : undefined}
+                                                        className="mono cell-muted server-cell--filterable"
+                                                        onClick={() => setSearch(r.server)}
+                                                        title={t("routes.serverFilterTitle", { id: r.server })}
                                                     >{serverText(r) || "—"}</td>
                                                 )}
-                                                {routeColumns.id && <td className="mono cell-muted">{r["@id"] || "—"}</td>}
+                                                {routeColumns.id && <td className="mono cell-muted">{id || "—"}</td>}
                                                 <td className="col-actions">
                                                     <div className="btn-row flex-end route-actions">
-                                                        {!hasId && domain && (
+                                                        {canMaintain && (
                                                             <button
                                                                 className="btn btn-ghost btn--icon"
                                                                 style={{ color: maintenance?.[domain] ? "var(--accent3)" : "var(--muted)" }}
@@ -483,13 +490,14 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
                                                                 title={maintenance?.[domain] ? t("routes.disableMaintenance") : t("routes.enableMaintenance")}
                                                             ><UtilityIcon name="wrench" /></button>
                                                         )}
-                                                        {(hasId || domain) && <button
+                                                        {/* Without its own edits, a route with hosts can still be titled */}
+                                                        {(canEdit || domain) && <button
                                                             className="btn btn-ghost btn--icon"
                                                             style={{ color: note ? "var(--accent2)" : "var(--muted)" }}
                                                             onClick={() => openEdit(r)}
                                                             title={t("routes.editRoute")}
                                                         ><UtilityIcon name="pencil" /></button>}
-                                                        {hasId && <button className="btn btn-danger btn--icon" onClick={() => deleteRoute(r["@id"], domain)} aria-label={t("common.delete")}><UtilityIcon name="close" /></button>}
+                                                        {id && <button className="btn btn-danger btn--icon" onClick={() => deleteRoute(id, domain)} aria-label={t("common.delete")}><UtilityIcon name="close" /></button>}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -507,7 +515,7 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
                     initialNote={editModal.caddyfileTitle || notes[editModal.domain] || ""}
                     canTitle={!!editModal.domain}
                     isCaddyfileManaged={editModal.isCaddyfileManaged}
-                    siteBlockFailed={editModal.siteBlockFailed}
+                    notice={editModal.notice}
                     initialContent={editModal.content || ""}
                     titleNeedsMigration={editModal.isCaddyfileManaged && editModal.caddyfileTitle !== null && !editModal.caddyfileTitle && !!notes[editModal.domain]}
                     inMaintenance={maintenance && !!maintenance[editModal.domain]}

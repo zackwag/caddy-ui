@@ -4,6 +4,35 @@ Management endpoints use [cookie-session authentication and CSRF protection](con
 
 {{#include ../../README.md:api-endpoints}}
 
+## Route list
+
+`GET /api/routes` describes each route in Caddy's running config, rather than returning the config itself:
+
+```json
+{
+  "server": "srv0",
+  "hosts": ["app.example.com"],
+  "upstreams": ["10.0.0.5:8080"],
+  "check": { "host": "app.example.com", "scheme": "https", "port": 443 },
+  "source": "managed",
+  "managed": { "id": "caddy-ui-…", "domain": "app.example.com", "upstream": "10.0.0.5:8080", "stripPrefix": "" },
+  "operations": ["edit", "delete"]
+}
+```
+
+- `upstreams` lists every `reverse_proxy` dial, including ones in nested subroutes.
+- `check` is how route checks request the route, or `null` when they skip it: a wildcard or placeholder host, no host, or a server without a TCP listen port. Hosts excluded from route checks still have a `check`; the exclusion is a setting, applied where status is shown.
+- `source` is where the route comes from:
+  - `managed`: added by caddy/ui, so it has an `@id`, and `managed` holds the values its form edits.
+  - `caddyfile`: a Caddyfile site block serves exactly its hosts.
+  - `config`: no site block's address is exactly its hosts. The route was loaded through Caddy's admin API or a JSON config, its site address adds a port, or it has no hosts (`:80`). It can't be edited here.
+  - `unknown`: the Caddyfile couldn't be read. The list still loads, but the route is read-only until it can be.
+- `operations` lists what the route supports: `edit` and `delete` (`managed` and `caddyfile`) and `maintenance` (`caddyfile`). Any route with hosts can still be given a title.
+
+Notes, maintenance and uptime are keyed by a route's hosts joined with `, `. A route without hosts has nowhere to keep them.
+
+The Caddyfile is read at most once per read of Caddy's config, which is reused for up to 5 seconds and read again after any change made through caddy/ui.
+
 ## Empty and unavailable results
 
 An empty result means the resource is empty, not that it couldn't be read:

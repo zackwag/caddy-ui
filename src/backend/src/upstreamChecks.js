@@ -14,6 +14,10 @@ const lastActiveSamples = new Map();
 // failure is logged once per outage rather than on every check.
 const poolReadFailures = new Set();
 
+// Upstreams whose last dial failed, as `${adminUrl} ${dial}`, so a failure
+// and its recovery are each logged once.
+const dialFailures = new Set();
+
 // Caddy only counts failures (`fails` in /reverse_proxy/upstreams) when the
 // handler has passive health checks with a non-zero fail_duration. Without
 // that the count stays 0 forever, so the pool can't vouch for an upstream.
@@ -133,8 +137,13 @@ export function isUpstreamOnline(healthy, passive, poolEntry) {
     return !(passive && poolEntry && poolEntry.fails >= passive.maxFails);
 }
 
+// The hosts a route matches: its first host matcher's, or none.
+export function getHosts(route) {
+    return route.match?.find(m => m.host)?.host || [];
+}
+
 export function getHost(route) {
-    return route.match?.find(m => m.host)?.host?.[0] || null;
+    return getHosts(route)[0] || null;
 }
 
 // checkInstanceUpstreams returns one result per route, so an upstream shared
@@ -160,18 +169,36 @@ export function resultsByUpstream(checks) {
     }));
 }
 
+// Resolves null when the upstream accepts a connection, otherwise why it
+// didn't: the socket error code (ECONNREFUSED, EHOSTUNREACH, ...) or TIMEOUT,
+// and how long the attempt took.
 function checkTCP(host, port) {
+    const started = Date.now();
     return new Promise((resolve) => {
-        const socket = createConnection({ host, port: parseInt(port) });
-        function finish(code) {
+        const socket = createConnection({ host, port: parseInt(port), timeout: TCP_TIMEOUT_MS });
+        const fail = error => {
             clearTimeout(timer);
             socket.destroy();
-            resolve(code);
-        }
-        const timer = setTimeout(() => finish('ETIMEDOUT'), TCP_TIMEOUT_MS);
-        socket.once('connect', () => finish(null));
-        socket.on('error', err => finish(err.code || 'TCP_ERROR'));
+            resolve({ error, elapsedMs: Date.now() - started });
+        };
+        const timer = setTimeout(() => fail('TIMEOUT'), TCP_TIMEOUT_MS);
+        socket.on('connect', () => { clearTimeout(timer); socket.destroy(); resolve(null); });
+        socket.on('error', err => fail(err.code || err.message));
+        socket.on('timeout', () => fail('TIMEOUT'));
     });
+}
+
+// Logs when an upstream stops accepting connections, with the reason, and
+// when it accepts them again, so an offline notification can be traced to
+// a refused connection, a timeout or a routing failure (#554).
+function logDialTransition(adminUrl, upstream, failure) {
+    const key = `${adminUrl} ${upstream}`;
+    if (failure && !dialFailures.has(key)) {
+        dialFailures.add(key);
+        logger.warn('Upstream unreachable', { adminUrl, upstream, error: failure.error, elapsedMs: failure.elapsedMs });
+    } else if (!failure && dialFailures.delete(key)) {
+        logger.info('Upstream reachable again', { adminUrl, upstream });
+    }
 }
 
 // Determines online/offline for every reverse_proxy upstream in `servers`, an
@@ -219,14 +246,17 @@ export async function checkInstanceUpstreams(adminUrl, servers) {
     const dials = new Map();
     const dialError = (upstream, host, port) => {
         if (!dials.has(upstream)) {
-            dials.set(upstream, checkTCP(host, port));
+            dials.set(upstream, checkTCP(host, port).then(failure => {
+                logDialTransition(adminUrl, upstream, failure);
+                return failure;
+            }));
         }
         return dials.get(upstream);
     };
 
     return Promise.all(checks.map(async ({ passive, ...check }) => {
         const active = activeHealth.get(check.upstream);
-        const error = active === undefined ? await dialError(check.upstream, check.host, check.port) : null;
+        const error = active === undefined ? (await dialError(check.upstream, check.host, check.port))?.error : null;
         const source = active === undefined ? 'backend-tcp' : 'caddy-active';
         const online = isUpstreamOnline(active ?? !error, passive, caddyPool[check.upstream]);
         let failure;

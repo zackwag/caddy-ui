@@ -207,6 +207,35 @@ describe('checkInstanceUpstreams', () => {
         warn.mockRestore();
         info.mockRestore();
     });
+
+    it('logs why an upstream became unreachable, once, and when it recovers', async () => {
+        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+        const info = vi.spyOn(logger, 'info').mockImplementation(() => {});
+        const server = createServer(socket => socket.destroy());
+        server.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const { port } = server.address();
+        const upstream = `127.0.0.1:${port}`;
+        const direct = { srv0: { routes: [{ handle: [{ handler: 'reverse_proxy', upstreams: [{ dial: upstream }] }] }] } };
+        const adminUrl = 'http://dial-transitions:2019';
+        const unreachable = () => warn.mock.calls.filter(([text]) => text === 'Upstream unreachable');
+
+        expect((await checkInstanceUpstreams(adminUrl, direct))[0].online).toBe(true);
+        server.close();
+        await once(server, 'close');
+        expect((await checkInstanceUpstreams(adminUrl, direct))[0].online).toBe(false);
+        expect((await checkInstanceUpstreams(adminUrl, direct))[0].online).toBe(false);
+        expect(unreachable()).toEqual([['Upstream unreachable', { adminUrl, upstream, error: 'ECONNREFUSED', elapsedMs: expect.any(Number) }]]);
+        expect(info).not.toHaveBeenCalledWith('Upstream reachable again', expect.anything());
+
+        server.listen(port, '127.0.0.1');
+        await once(server, 'listening');
+        expect((await checkInstanceUpstreams(adminUrl, direct))[0].online).toBe(true);
+        expect(info).toHaveBeenCalledWith('Upstream reachable again', { adminUrl, upstream });
+        server.close();
+        warn.mockRestore();
+        info.mockRestore();
+    });
 });
 
 describe('health check perspective', () => {

@@ -18,6 +18,7 @@ import RouteHistoryModal from '../../src/frontend/src/components/RouteHistoryMod
 import CaddyFile from '../../src/frontend/src/components/CaddyFile.jsx';
 import Instances from '../../src/frontend/src/components/Instances.jsx';
 import UpstreamUptime from '../../src/frontend/src/components/UpstreamUptime.jsx';
+import { useInstanceStatus } from '../../src/frontend/src/hooks/useInstanceStatus.js';
 import { availableLocales } from '../../src/frontend/src/i18n/index.js';
 import { DEFAULT_PALETTES, THEME_LIST } from '../../src/frontend/src/styles.js';
 import { apiFetch } from '../../src/frontend/src/utils/api.js';
@@ -117,6 +118,7 @@ function SidebarFixture({ loading }) {
     const [status, setStatus] = useState(null);
     const [open, setOpen] = useState(true);
     const { pathname } = useLocation();
+    const [instanceStatus] = useInstanceStatus(true);
     useEffect(() => {
         if (loading) {
             return;
@@ -129,7 +131,7 @@ function SidebarFixture({ loading }) {
     // its height to the iframe viewport that it is itself sizing.
     return <div className="shell" style={{ height: 640 }}>
         <Sidebar currentPath={pathname} status={status} onRefreshStatus={noop} onLogout={noop} onSecurity={noop} onSwitchInstance={noop}
-            sidebarOpen={open} setSidebarOpen={setOpen} selectedInstanceId="default" />
+            sidebarOpen={open} setSidebarOpen={setOpen} selectedInstanceId="default" instanceStatus={instanceStatus} />
     </div>;
 }
 
@@ -152,7 +154,9 @@ function CaddyfileFixture() {
 function InstancesFixture() {
     const { toast, toasts } = useToast();
     const confirmation = useConfirm();
-    return <><Instances toast={toast} confirm={confirmation.confirm} onInstancesChange={noop} />
+    // The app shell owns instance status and passes it down
+    const [instanceStatus] = useInstanceStatus(true);
+    return <><Instances toast={toast} confirm={confirmation.confirm} onInstancesChange={noop} instanceStatus={instanceStatus} />
         <ConfirmDialog dialog={confirmation.dialog} resolve={confirmation.resolve} /><Toasts toasts={toasts} /></>;
 }
 
