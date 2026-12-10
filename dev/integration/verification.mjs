@@ -23,7 +23,11 @@ async function adminProxy(t, target) {
             reject(new Error(`refusing non-origin-form request target ${path}`));
             return;
         }
-        const outgoing = httpRequest({ hostname, port, path, method, headers }, incoming => {
+        // A fresh connection per request: `beforeNext` changes load Caddy's
+        // config, which closes the admin server's idle keep-alive connections,
+        // and forwarding on one of those as it closes fails with a 502 that
+        // reaches the backend as an ordinary rejection instead of a 412 (#436).
+        const outgoing = httpRequest({ hostname, port, path, method, headers, agent: false }, incoming => {
             const parts = [];
             incoming.on('data', part => parts.push(part));
             incoming.on('end', () => resolve({ status: incoming.statusCode, headers: incoming.headers, body: Buffer.concat(parts) }));
