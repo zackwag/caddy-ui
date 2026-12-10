@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.11.5](https://github.com/zackwag/caddy-ui/compare/v3.11.4...v3.11.5) (2026-12-10)
+
+
+### Features
+
+* **editor:** suggest environment variables in the Caddyfile editor ([#651](https://github.com/zackwag/caddy-ui/issues/651)) ([2299d93](https://github.com/zackwag/caddy-ui/commit/2299d93e69c87298c824951140add3ad914f3f3c))
+* **instances:** suggest variables from an optional instance env file ([#652](https://github.com/zackwag/caddy-ui/issues/652)) ([1f9f661](https://github.com/zackwag/caddy-ui/commit/1f9f6613db2c0ff8afe19cb3d6bdf5c9e7f50f77))
+
+
+### Miscellaneous Chores
+
+* release as 3.11.5 ([#655](https://github.com/zackwag/caddy-ui/issues/655)) ([c80b5a4](https://github.com/zackwag/caddy-ui/commit/c80b5a46b323398f25bb2504eb201d6aacc0e71a))
+
 ## [3.11.4](https://github.com/zackwag/caddy-ui/compare/v3.11.3...v3.11.4) (2026-12-10)
 
 
