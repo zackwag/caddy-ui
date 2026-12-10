@@ -1,8 +1,14 @@
 import { createConnection } from 'net';
 import { caddyUpstreamPool } from './caddy.js';
 import logger from './logger.js';
+import { readCaddyMetrics } from './caddyMetrics.js';
 
 const TCP_TIMEOUT_MS = 3000;
+const GAUGE_GAP_MS = 15_000;
+// Keep the 30s term in sync with PROBES.upstream.intervalMs in monitoring.js.
+// This lets a sample from the previous monitor round bridge one reload.
+const MAX_SAMPLE_AGE_MS = 30_000 + GAUGE_GAP_MS;
+const lastActiveSamples = new Map();
 
 // Admin APIs whose upstream pool couldn't be read on the last check, so the
 // failure is logged once per outage rather than on every check.
@@ -46,10 +52,86 @@ export function extractUpstreamTargets(route) {
     return results;
 }
 
-// An upstream is online when caddy-ui can dial it and, if passive health
-// checks are on, Caddy hasn't marked it down after failed requests.
-export function isUpstreamOnline(dialed, passive, poolEntry) {
-    if (!dialed) {
+// The gauge is keyed by dial address only. A second handler can publish a
+// different value for that address, even if it lives in an error route that
+// isn't listed on the dashboard. Only use a gauge attributable to one handler
+// with an enabled active check. Without active checks a dead upstream can be 1.
+function activeGaugeTargets(servers) {
+    const seen = new Set();
+    const eligible = new Set();
+    function visit(node) {
+        if (!node || typeof node !== 'object') {
+            return;
+        }
+        if (node.handler === 'reverse_proxy') {
+            const active = node.health_checks?.active;
+            for (const { dial } of node.upstreams || []) {
+                if (seen.has(dial)) {
+                    eligible.delete(dial);
+                } else if (active?.uri || active?.path || active?.port) {
+                    eligible.add(dial);
+                }
+                seen.add(dial);
+            }
+        }
+        Object.values(node).forEach(visit);
+    }
+    visit(servers);
+    return eligible;
+}
+
+async function readActiveHealth(adminUrl, servers) {
+    const eligible = activeGaugeTargets(servers);
+    const health = new Map();
+    const now = Date.now();
+    for (const [url, entry] of lastActiveSamples) {
+        if (now - entry.checkedAt > MAX_SAMPLE_AGE_MS) {
+            lastActiveSamples.delete(url);
+        }
+    }
+    if (!eligible.size) {
+        lastActiveSamples.delete(adminUrl);
+        return health;
+    }
+
+    // Give each read its own map so an older scrape finishing after a config
+    // change cannot overwrite a newer observation.
+    const previous = lastActiveSamples.get(adminUrl)?.samples;
+    const current = new Map();
+    const entry = { checkedAt: now, samples: previous };
+    lastActiveSamples.set(adminUrl, entry);
+    let samples;
+    try {
+        samples = await readCaddyMetrics(adminUrl);
+    } catch (err) {
+        entry.samples = current;
+        logger.debug('Caddy upstream metrics unavailable', { adminUrl, error: err.message });
+        return health;
+    }
+    for (const { name, labels, value } of samples) {
+        if (name === 'caddy_reverse_proxy_upstreams_healthy' && eligible.has(labels.upstream) && (value === 0 || value === 1)) {
+            health.set(labels.upstream, value === 1);
+            current.set(labels.upstream, { healthy: value === 1, seenAt: now });
+        }
+    }
+    // Provisioning another reverse_proxy handler clears the gauge until Caddy's next 10s tick.
+    for (const dial of eligible) {
+        const sample = previous?.get(dial);
+        if (sample && !health.has(dial) && now - sample.seenAt <= MAX_SAMPLE_AGE_MS) {
+            const missingSince = sample.missingSince ?? now;
+            if (now - missingSince < GAUGE_GAP_MS) {
+                current.set(dial, { ...sample, missingSince });
+                health.set(dial, sample.healthy);
+            }
+        }
+    }
+    entry.samples = current;
+    return health;
+}
+
+// Apply the handler's passive failure threshold to the active or TCP observation.
+export function isUpstreamOnline(healthy, passive, poolEntry) {
+    if (!healthy) {
         return false;
     }
     return !(passive && poolEntry && poolEntry.fails >= passive.maxFails);
@@ -70,15 +152,19 @@ export function getHost(route) {
 // domains that use it.
 export function resultsByUpstream(checks) {
     const results = new Map();
-    for (const { upstream, online, domain } of checks) {
+    for (const { upstream, online, domain, failure } of checks) {
         const result = results.get(upstream) || { target: upstream, online: true, domains: new Set() };
         result.online &&= online;
+        if (!online && failure) {
+            result.failure ??= failure;
+        }
         if (domain) {
             result.domains.add(domain);
         }
         results.set(upstream, result);
     }
-    return [...results.values()].map(({ target, online, domains }) => ({
+    return [...results.values()].map(({ target, online, domains, failure }) => ({
+        ...(failure && { failure }),
         target, online, label: domains.size ? `${[...domains].join(', ')} (${target})` : target,
     }));
 }
@@ -116,10 +202,9 @@ function logDialTransition(adminUrl, upstream, failure) {
 }
 
 // Determines online/offline for every reverse_proxy upstream in `servers`, an
-// instance's /config/apps/http/servers, with a TCP dial, also consulting
-// Caddy's upstream pool for handlers with passive health checks (see
-// isUpstreamOnline). Callers go through observations.js, which reads the
-// config once and shares the results.
+// instance's /config/apps/http/servers. Prefer its active health observation
+// when available, otherwise dial from the backend. observations.js shares the
+// result across callers.
 export async function checkInstanceUpstreams(adminUrl, servers) {
     const checks = [];
     for (const [serverName, server] of Object.entries(servers || {})) {
@@ -134,6 +219,7 @@ export async function checkInstanceUpstreams(adminUrl, servers) {
         }
     }
 
+    const activeHealthRead = readActiveHealth(adminUrl, servers);
     const caddyPool = {};
     if (checks.some(c => c.passive)) {
         // Without the pool, upstreams are judged by the dial alone
@@ -154,9 +240,11 @@ export async function checkInstanceUpstreams(adminUrl, servers) {
         }
     }
 
+    const activeHealth = await activeHealthRead;
+
     // Upstreams shared by several routes are dialed once per call
     const dials = new Map();
-    const dial = (upstream, host, port) => {
+    const dialError = (upstream, host, port) => {
         if (!dials.has(upstream)) {
             dials.set(upstream, checkTCP(host, port).then(failure => {
                 logDialTransition(adminUrl, upstream, failure);
@@ -166,8 +254,19 @@ export async function checkInstanceUpstreams(adminUrl, servers) {
         return dials.get(upstream);
     };
 
-    return Promise.all(checks.map(async ({ passive, ...check }) => ({
-        ...check,
-        online: isUpstreamOnline(!await dial(check.upstream, check.host, check.port), passive, caddyPool[check.upstream]),
-    })));
+    return Promise.all(checks.map(async ({ passive, ...check }) => {
+        const active = activeHealth.get(check.upstream);
+        const error = active === undefined ? (await dialError(check.upstream, check.host, check.port))?.error : null;
+        const source = active === undefined ? 'backend-tcp' : 'caddy-active';
+        const online = isUpstreamOnline(active ?? !error, passive, caddyPool[check.upstream]);
+        let failure;
+        if (error) {
+            failure = `TCP from caddy-ui: ${error}`;
+        } else if (active === false) {
+            failure = 'Caddy marked the upstream unhealthy';
+        } else if (!online) {
+            failure = 'Caddy passive failure threshold reached';
+        }
+        return { ...check, online, source, failure };
+    }));
 }
