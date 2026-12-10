@@ -5,7 +5,8 @@ import { readCaddyMetrics } from './caddyMetrics.js';
 
 const TCP_TIMEOUT_MS = 3000;
 const GAUGE_GAP_MS = 15_000;
-// Allow a sample from the preceding 30s monitor round to bridge one reload.
+// Keep the 30s term in sync with PROBES.upstream.intervalMs in monitoring.js.
+// This lets a sample from the previous monitor round bridge one reload.
 const MAX_SAMPLE_AGE_MS = 30_000 + GAUGE_GAP_MS;
 const lastActiveSamples = new Map();
 

@@ -319,7 +319,7 @@ export default {
         enabled: 'ENABLED',
         certificateManagement: 'Certificate management',
         upstreams: 'Upstreams',
-        upstreamCheckSource: 'View upstream details in Routes.',
+        upstreamDetailsHint: 'View upstream details in Routes.',
         offlineCount_one: '{{count}} offline',
         offlineCount_other: '{{count}} offline',
         allOnline: 'All online',

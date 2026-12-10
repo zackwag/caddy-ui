@@ -56,7 +56,8 @@ http://:18081, http://:18082 {
     for (;;) {
         const { data: rows } = await stack.api('/health');
         assert.equal(rows.length, 2);
-        assert.ok(rows.every(row => row.online && row.source === 'caddy-active'), JSON.stringify(rows));
+        // Caddy can publish a fresh unhealthy value during reload. The regression is a switch to TCP.
+        assert.ok(rows.every(row => row.source === 'caddy-active'), JSON.stringify(rows));
         if (Date.now() - started >= 10000) {break;}
         await delay(500, undefined, { signal: t.signal });
     }
