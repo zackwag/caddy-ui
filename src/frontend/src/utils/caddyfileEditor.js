@@ -9,7 +9,7 @@ import { EditorView, ViewPlugin, drawSelection, highlightActiveLineGutter, highl
 import { classHighlighter } from '@lezer/highlight';
 import { caddyfile } from '../lib/caddyfileMode.js';
 import { indentation, indentationKeymap, insertIndentation, insertNewlinePreservingIndent } from './caddyfileIndentation.js';
-import { caddyfileCompletionSource } from './caddyfileCompletions.js';
+import { caddyfileCompletionSource, isCommentAt, variableCompletionSource, variableNames } from './caddyfileCompletions.js';
 import { contextKind, foldRangeOf, isLiteralAt, structureOf } from './caddyfileStructure.js';
 import { snippetsForContext, snippetText } from './caddyfileSnippets.js';
 
@@ -220,19 +220,23 @@ function indentSnippet(text, baseIndent) {
 
 // What the snippet menu would offer at viewport point (x, y), or null when
 // nothing applies there. Both right-click handlers use it, so the browser's
-// own menu is only suppressed where a snippet menu replaces it.
-function snippetMenuAt(view, x, y) {
+// own menu is only suppressed where a snippet menu replaces it. `known` are
+// the environment's variable names; outside comments they're offered too.
+function snippetMenuAt(view, x, y, known) {
     const pos = view.posAtCoords({ x, y });
     if (pos === null) {
         return null;
     }
     const { doc } = view.state;
-    const kind = contextKind(structureOf(doc), doc.toString(), pos);
+    const text = doc.toString();
+    const structure = structureOf(doc);
+    const kind = contextKind(structure, text, pos);
     const categories = snippetsForContext(kind);
-    if (!categories.length) {
+    const variables = isCommentAt(structure, doc, pos) ? [] : variableNames(text, known);
+    if (!categories.length && !variables.length) {
         return null;
     }
-    return { doc, pos, kind, categories, line: doc.lineAt(pos) };
+    return { doc, pos, kind, categories, variables, line: doc.lineAt(pos) };
 }
 
 // At most one menu is open per page, across all editors.
@@ -244,7 +248,7 @@ let closeOpenSnippetMenu = null;
 // returns a function that removes it. `t` translates the menu labels.
 function openSnippetMenu(view, target, x, y, t) {
     closeOpenSnippetMenu?.();
-    const { doc, pos, kind, categories, line } = target;
+    const { doc, pos, kind, categories, variables, line } = target;
     // The current line's leading whitespace sets the base indent for
     // multi-line snippets.
     const baseIndent = /^[ \t]*/.exec(line.text)[0];
@@ -288,17 +292,17 @@ function openSnippetMenu(view, target, x, y, t) {
         }
     });
 
-    for (const category of categories) {
+    function addSection(title, entries) {
         const heading = document.createElement('div');
         heading.className = 'snippet-menu-heading';
-        heading.textContent = t(`caddyfile.snippetCategory.${category.key}`);
+        heading.textContent = title;
         menu.appendChild(heading);
 
-        for (const snippet of category.snippets) {
+        for (const { label, text, insertAt } of entries) {
             const item = document.createElement('button');
             item.className = 'snippet-menu-item';
             item.setAttribute('role', 'menuitem');
-            item.textContent = t(`caddyfile.snippet.${snippet.key}`);
+            item.textContent = label;
             item.addEventListener('click', () => {
                 // The offsets below belong to the document the menu opened
                 // on. Any edit closes the menu, so this is only a backstop.
@@ -307,15 +311,24 @@ function openSnippetMenu(view, target, x, y, t) {
                     return;
                 }
                 close();
-                const text = indentSnippet(snippetText(snippet), baseIndent);
-                // Insert at the beginning of the line for top-level blocks,
-                // or at the cursor position for directives/subdirectives.
-                const insertAt = kind === 'none' ? line.from : pos;
                 view.dispatch({ changes: { from: insertAt, insert: text }, selection: { anchor: insertAt + text.length }, userEvent: 'input.type', scrollIntoView: true });
                 view.focus();
             });
             menu.appendChild(item);
         }
+    }
+
+    for (const category of categories) {
+        addSection(t(`caddyfile.snippetCategory.${category.key}`), category.snippets.map(snippet => ({
+            label: t(`caddyfile.snippet.${snippet.key}`),
+            text: indentSnippet(snippetText(snippet), baseIndent),
+            // Insert at the beginning of the line for top-level blocks,
+            // or at the cursor position for directives/subdirectives.
+            insertAt: kind === 'none' ? line.from : pos,
+        })));
+    }
+    if (variables.length) {
+        addSection(t('caddyfile.variables'), variables.map(name => ({ label: `{$${name}}`, text: `{$${name}}`, insertAt: pos })));
     }
 
     // Position relative to the viewport, clamped to stay visible.
@@ -365,8 +378,9 @@ function openSnippetMenu(view, target, x, y, t) {
 // shows its native menu on mousedown (button 2), so that is suppressed too.
 // The menu belongs to its editor: an edit or destroying the view closes it, so
 // a stale insertion offset can never be applied. `tRef` holds the current
-// translator, so language changes take effect immediately.
-function snippetContextMenu(tRef) {
+// translator, so language changes take effect immediately, and `variablesRef`
+// the environment's variable names.
+function snippetContextMenu(tRef, variablesRef) {
     return ViewPlugin.fromClass(class {
         constructor() {
             this.close = null;
@@ -389,13 +403,13 @@ function snippetContextMenu(tRef) {
     }, {
         eventHandlers: {
             mousedown(event, view) {
-                if (event.button === 2 && snippetMenuAt(view, event.clientX, event.clientY)) {
+                if (event.button === 2 && snippetMenuAt(view, event.clientX, event.clientY, variablesRef.current)) {
                     event.preventDefault();
                 }
                 return false;
             },
             contextmenu(event, view) {
-                const target = snippetMenuAt(view, event.clientX, event.clientY);
+                const target = snippetMenuAt(view, event.clientX, event.clientY, variablesRef.current);
                 if (!target) {
                     return false;
                 }
@@ -419,6 +433,7 @@ export function createCaddyfileEditor({ parent, doc, dark, padding, onChange, t,
     const phrasesCompartment = new Compartment();
     const vimCompartment = new Compartment();
     const tRef = { current: t };
+    const variablesRef = { current: [] };
     const state = EditorState.create({
         doc,
         extensions: [
@@ -429,11 +444,11 @@ export function createCaddyfileEditor({ parent, doc, dark, padding, onChange, t,
             history(), drawSelection(), indentOnInput(), bracketMatching(),
             EditorState.languageData.of(() => [{ closeBrackets: { brackets: BRACKETS } }]),
             literalBrackets, closeBrackets(),
-            autocompletion({ override: [caddyfileCompletionSource], activateOnTyping: true }), editorSnippetKeymap,
+            autocompletion({ override: [variableCompletionSource(() => variablesRef.current), caddyfileCompletionSource], activateOnTyping: true }), editorSnippetKeymap,
             syntaxHighlighting(classHighlighter),
             StreamLanguage.define(caddyfile), editorTheme({ dark, padding }),
             indentation,
-            snippetContextMenu(tRef),
+            snippetContextMenu(tRef, variablesRef),
             keymap.of([...bracketKeymap, ...editorIndentationKeymap, ...foldKeymap, ...defaultKeymap, ...historyKeymap]),
             EditorView.updateListener.of(update => {
                 if (update.docChanged) {
@@ -447,6 +462,10 @@ export function createCaddyfileEditor({ parent, doc, dark, padding, onChange, t,
     view.updatePhrases = (newT) => {
         tRef.current = newT;
         view.dispatch({ effects: phrasesCompartment.reconfigure(EditorState.phrases.of(editorPhrases(newT))) });
+    };
+    // Names of the environment variables {$VAR} can reference, once loaded.
+    view.setVariables = (names) => {
+        variablesRef.current = names;
     };
     // Vim loads on first use. Ignore stale requests and views closed meanwhile.
     let vimRequest = 0;

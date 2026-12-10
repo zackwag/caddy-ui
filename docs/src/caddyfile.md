@@ -229,6 +229,8 @@ Completions with a detail suffix (e.g. `log — logGlobal`) are **snippet templa
 | Key | Keyword completion — inserts the directive name only |
 | `abc` | Snippet completion — inserts a template with tab-stop placeholders |
 
+Typing `$` after `{`, or at the start of an argument, lists the environment variables Caddy can substitute: the Caddy container's environment (caddy/ui's own in local mode), plus any `{$VAR}` the file already references. Selecting one inserts `{$VAR}` and adds the closing brace if it's missing. Only variable names are sent to the browser, never their values. A `$` elsewhere in a token, such as a regular expression anchor, doesn't open the list.
+
 ### Snippet context menu
 
 Right-clicking in the editor opens a menu of directive templates filtered by where the cursor is:
@@ -238,7 +240,9 @@ Right-clicking in the editor opens a menu of directive templates filtered by whe
 | Top level (outside any block) | Site block templates: reverse proxy, redirect, file server, static response |
 | Inside a site block | Directive templates: reverse_proxy, redir, respond, header, encode, tls, log, handle, handle_path, basicauth, file_server |
 | Inside the global options block | Global option templates: email, admin, log, servers |
-| Inside a directive block | No menu (subdirective patterns vary too much by parent directive) |
+| Inside a directive block | No snippets (subdirective patterns vary too much by parent directive) |
+
+Outside comments, the menu also ends with a **Variables** section listing the same environment variables as autocomplete. Selecting one inserts `{$VAR}` at the click position.
 
 Selecting an item inserts the template at the click position. Multi-line templates inherit the current line's indentation; `caddy fmt` normalizes the rest on save. The menu dismisses on click-away or Escape, and arrow keys navigate between items.
 

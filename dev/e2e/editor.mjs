@@ -636,7 +636,7 @@ test('vim mode keeps undo history when toggled, and follows the editors\' indent
     assert.match((await stack.api('/caddyfile')).data, /reverse_proxy 127\.0\.0\.1:901\n/, ':wq saved the route');
 });
 
-test('the snippet menu replaces the native menu only where snippets apply, and closes with its editor state', { timeout: 90000 }, async t => {
+test('the snippet menu replaces the native menu only where snippets or variables apply, and closes with its editor state', { timeout: 90000 }, async t => {
     const { stack, page, waitForView } = await useBrowserFixture(t);
     const original = (await stack.api('/caddyfile')).data;
     // Navigated to inside the app, so going back unmounts the editor
@@ -668,32 +668,54 @@ test('the snippet menu replaces the native menu only where snippets apply, and c
 
     await content.click();
     await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.insertText('snippets.test {\n\treverse_proxy app:3000 {\n\t\thealth_uri /health\n\t}\n\t\n}');
+    await page.keyboard.insertText('snippets.test {\n\treverse_proxy app:3000 {\n\t\thealth_uri /health\n\t\t# note\n\t}\n\t\n\trespond {$GREETING}\n}');
 
-    // No snippets apply inside reverse_proxy, so neither the mousedown that
-    // Safari opens its menu on nor contextmenu is consumed
-    assert.deepEqual(await rightClick(line(2)), ['mousedown:native', 'contextmenu:native'], 'The native menu stays where no snippets apply');
+    // Neither snippets nor variables apply in a comment inside reverse_proxy, so neither the mousedown that Safari opens
+    // its menu on nor contextmenu is consumed
+    assert.deepEqual(await rightClick(line(3)), ['mousedown:native', 'contextmenu:native'], 'The native menu stays in comments without snippets');
     assert.equal(await menu.count(), 0);
 
+    // No snippets apply inside reverse_proxy, but variables do, including the
+    // ones the file references. One is inserted where the menu opened.
+    assert.deepEqual(await rightClick(line(2)), ['mousedown:prevented', 'contextmenu:prevented'], 'The variables menu replaces the native menu');
+    assert.equal(await menu.getByText(en.caddyfile.snippetCategory.directives).count(), 0, 'No snippets inside reverse_proxy');
+    await menu.getByText(en.caddyfile.variables, { exact: true }).waitFor();
+    // From the instance's environment, not the file
+    await menu.getByRole('menuitem', { name: '{$PATH}', exact: true }).waitFor();
+    await menu.getByRole('menuitem', { name: '{$GREETING}', exact: true }).click();
+    await menu.waitFor({ state: 'detached' });
+    assert.equal(await line(2).textContent(), '\t\thealth_uri /health{$GREETING}');
+    await page.keyboard.press('ControlOrMeta+z');
+    assert.equal(await line(2).textContent(), '\t\thealth_uri /health');
+
     // Directive snippets apply in the site body, and replace the native menu
-    assert.deepEqual(await rightClick(line(4)), ['mousedown:prevented', 'contextmenu:prevented'], 'The snippet menu replaces the native menu');
+    assert.deepEqual(await rightClick(line(5)), ['mousedown:prevented', 'contextmenu:prevented'], 'The snippet menu replaces the native menu');
     await menu.waitFor();
     await page.keyboard.press('Escape');
     await menu.waitFor({ state: 'detached' });
     assert(await focused(), 'Escape returns focus to the editor');
 
     // Choosing a snippet inserts it with the line's indentation
-    await rightClick(line(4));
+    await rightClick(line(5));
     await menu.getByRole('menuitem', { name: en.caddyfile.snippet.reverseProxy, exact: true }).click();
     await menu.waitFor({ state: 'detached' });
-    assert.equal(await line(4).textContent(), '\treverse_proxy localhost:8080');
+    assert.equal(await line(5).textContent(), '\treverse_proxy localhost:8080');
     assert(await focused(), 'Inserting returns focus to the editor');
     await page.keyboard.press('ControlOrMeta+z');
-    assert.equal(await line(4).textContent(), '\t');
+    assert.equal(await line(5).textContent(), '\t');
+
+    // Typing `{$` completes a variable inside the auto-closed brace
+    await line(5).click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('respond {$GR');
+    await page.locator('.cm-tooltip-autocomplete').getByText('$GREETING', { exact: true }).waitFor();
+    await page.keyboard.press('Enter');
+    await page.keyboard.type(' ok');
+    assert.equal(await line(5).textContent(), '\trespond {$GREETING} ok', 'The caret lands after the closing brace');
 
     // Focus leaving the menu closes it, so an edit afterwards can't leave a
     // stale insertion offset behind (the fixture fails on page errors)
-    await rightClick(line(4));
+    await rightClick(line(5));
     await menu.waitFor();
     await page.keyboard.press('Shift+Tab');
     await menu.waitFor({ state: 'detached' });
