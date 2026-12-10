@@ -703,6 +703,8 @@ export default {
         maintenanceEditHint: 'This route is in maintenance mode. Disable maintenance to edit the Caddyfile content.',
         maintenanceUnknownHint: "Maintenance mode couldn't be checked, so the Caddyfile content can't be edited. Refresh to try again.",
         caddyfileLoadFailed: "This route is defined in your Caddyfile but couldn't be loaded for inline editing. Use the <strong>Caddyfile</strong> tab to edit it directly.",
+        notInCaddyfile: "No Caddyfile site block matches this route's hosts, so only its title can be edited here. If it's in your Caddyfile, for example under an address with a port, edit it in the <strong>Caddyfile</strong> tab.",
+        caddyfileUnreadable: "Your Caddyfile couldn't be read, so only this route's title can be edited here. Refresh to try again.",
         caddyfile: 'Caddyfile',
         domain: 'Domain',
         upstream: 'Upstream',

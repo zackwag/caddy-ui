@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compareUptime, getRouteHost, getRouteStatus, getRouteTitle } from '../src/utils/routes.js';
 
-const route = (...hosts) => ({ match: [{ host: hosts }] });
+const route = (...hosts) => ({ hosts });
 
 describe('route display titles', () => {
     it.each([
@@ -26,8 +26,6 @@ describe('route display titles', () => {
     });
 
     it('leaves hostless routes untitled', () => {
-        expect(getRouteTitle({})).toBe('');
-        expect(getRouteTitle({ match: [{ path: ['/'] }] })).toBe('');
         expect(getRouteTitle(route())).toBe('');
     });
 
@@ -45,9 +43,11 @@ describe('route display titles', () => {
 });
 
 describe('route status', () => {
+    // The backend's summary; `check` is null where route checks skip the route
     const proxy = (host, ...dials) => ({
-        match: host ? [{ host: [host] }] : undefined,
-        handle: [{ handler: 'subroute', routes: [{ handle: [{ handler: 'reverse_proxy', upstreams: dials.map(dial => ({ dial })) }] }] }],
+        hosts: host ? [host] : [],
+        upstreams: dials,
+        check: host && !host.includes('*') && !host.includes('{') ? { host, scheme: 'https', port: 443 } : null,
     });
     const stats = overrides => ({ total: 10, pct: 90, currentlyOnline: true, ...overrides });
     // `online` is shorthand for each upstream's recorded state
@@ -67,7 +67,7 @@ describe('route status', () => {
     });
 
     it('has nothing to check without an upstream', () => {
-        expect(status({ match: [{ host: ['files.example'] }], handle: [{ handler: 'file_server' }] }))
+        expect(status(proxy('files.example')))
             .toMatchObject({ status: 'none', history: null, pct: null });
     });
 
@@ -93,7 +93,7 @@ describe('route status', () => {
             expect(status(proxy(host, 'a'), { routeChecks: true, online: { a: true } })).toMatchObject({ status: 'online', probeHost: null });
         }
         // On a server route checks skip
-        expect(status({ ...proxy('app.example', 'a'), _listenPort: null }, { routeChecks: true, online: { a: true } }))
+        expect(status({ ...proxy('app.example', 'a'), check: null }, { routeChecks: true, online: { a: true } }))
             .toMatchObject({ status: 'online', probeHost: null });
     });
 
@@ -103,6 +103,6 @@ describe('route status', () => {
 
     it('identifies a route by its hosts, and a hostless one by nothing', () => {
         expect(getRouteHost(route('a.example', 'b.example'))).toBe('a.example, b.example');
-        expect(getRouteHost({})).toBe('');
+        expect(getRouteHost(route())).toBe('');
     });
 });

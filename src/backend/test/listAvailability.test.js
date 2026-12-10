@@ -68,12 +68,17 @@ describe('GET /api/routes', () => {
         caddyGet.mockResolvedValue(servers);
         const { status, body } = await get('/routes');
         expect(status).toBe(200);
-        expect(body).toMatchObject([{ _server: 'srv0', _listenPort: 443, match: [{ host: ['app.example.com'] }] }]);
+        expect(body).toEqual([{
+            server: 'srv0', hosts: ['app.example.com'], upstreams: [],
+            check: { host: 'app.example.com', scheme: 'https', port: 443 },
+            // The test instance has no Caddyfile to read
+            source: 'unknown', managed: null, operations: [],
+        }]);
     });
 
     it('marks routes on a server route checks skip', async () => {
         caddyGet.mockResolvedValue({ sock: { listen: ['unix//run/caddy.sock'], routes: [{ handle: [] }] } });
-        expect((await get('/routes')).body).toMatchObject([{ _server: 'sock', _listenPort: null }]);
+        expect((await get('/routes')).body).toMatchObject([{ server: 'sock', hosts: [], check: null }]);
     });
 
     it('reports an unreachable Caddy instead of an empty list', async () => {

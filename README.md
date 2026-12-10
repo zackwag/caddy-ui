@@ -539,7 +539,7 @@ See the [API reference](https://zackwag.github.io/caddy-ui/api.html) for endpoin
 | `GET` | `/api/caddyfile/history/:filename` | Read a specific snapshot |
 | `GET` | `/api/caddyfile/history/:filename/changes` | Read before/after file and live-JSON data for an external observation |
 | `DELETE` | `/api/caddyfile/history/:filename` | Delete a snapshot |
-| `GET` | `/api/routes` | List all routes across all HTTP servers |
+| `GET` | `/api/routes` | List all routes across all HTTP servers, with where each comes from and which edits it supports |
 | `POST` | `/api/routes` | Add a reverse proxy route |
 | `PATCH` | `/api/routes/:id` | Update a UI-managed route by ID |
 | `DELETE` | `/api/routes/:id` | Remove a route and its Caddyfile block |

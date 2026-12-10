@@ -36,24 +36,30 @@ export function getServerScheme(server, port) {
     return 'https';
 }
 
-// One probe target per distinct site address. Routes without a concrete host
-// (catch-alls, path-only matchers, wildcards, placeholders) can't be requested
-// by name, so they're skipped, as are hosts the user excluded.
+// How route checks request `route` on `server`: { host, scheme, port }, or null
+// when it can't be requested by name. That's a server without a TCP listen
+// port, or a route without a concrete host (catch-alls, path-only matchers,
+// wildcards, placeholders). The Routes list reports the same target.
+export function routeCheckTarget(server, route) {
+    const port = getListenPort(server);
+    const host = getHost(route);
+    if (!port || !host || host.includes('*') || host.includes('{')) {
+        return null;
+    }
+    return { host, scheme: getServerScheme(server, port), port };
+}
+
+// One probe target per distinct site address, skipping hosts the user excluded.
 export function collectRouteTargets(servers, exclude = []) {
     const excluded = new Set(exclude.map(h => h.toLowerCase()));
     const targets = new Map();
     for (const [serverName, server] of Object.entries(servers || {})) {
-        const port = getListenPort(server);
-        if (!port) {
-            continue;
-        }
-        const scheme = getServerScheme(server, port);
         for (const route of server.routes || []) {
-            const host = getHost(route);
-            if (!host || host.includes('*') || host.includes('{') || targets.has(host) || excluded.has(host.toLowerCase())) {
+            const target = routeCheckTarget(server, route);
+            if (!target || targets.has(target.host) || excluded.has(target.host.toLowerCase())) {
                 continue;
             }
-            targets.set(host, { host, scheme, port, server: serverName });
+            targets.set(target.host, { ...target, server: serverName });
         }
     }
     return [...targets.values()];

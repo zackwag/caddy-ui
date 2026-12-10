@@ -92,7 +92,9 @@ test('capture real Dashboard, notification, observability, TLS, sidebar, route a
     assert.equal(validation.response.body.valid, true);
     assert.deepEqual(validation.response.body.warnings, []);
     const edit = capture.scenarios.find(scenario => scenario.id === 'routes-edit-unavailable');
-    assert(edit.requests.at(-1).response.status >= 400);
+    assert.deepEqual(edit.requests[0].response.body.find(route => route.hosts[0] === 'preview.internal'),
+        { server: 'preview_tls', hosts: ['preview.internal'], upstreams: [], check: { host: 'preview.internal', scheme: 'https', port: 8443 },
+            source: 'config', managed: null, operations: [] });
     assert(edit.requests.every(record => record.request.method === 'GET'));
     for (const [id, status] of [['tls-internal-valid', 'valid'], ['tls-internal-orphaned', 'orphaned']]) {
         const profile = capture.scenarios.find(scenario => scenario.id === id);
@@ -104,7 +106,7 @@ test('capture real Dashboard, notification, observability, TLS, sidebar, route a
         assert.equal(cert.status, status);
     }
     const pending = capture.scenarios.find(scenario => scenario.id === 'uptime-route-pending');
-    assert(pending.requests[0].response.body.some(route => route.match?.some(match => match.host?.includes('preview.internal'))));
+    assert(pending.requests[0].response.body.some(route => route.hosts.includes('preview.internal')));
     assert.deepEqual(pending.requests.find(record => record.request.path === '/health/uptime?kind=route').response.body, {});
     for (const id of ['instances-local', 'instances-missing-server', 'instances-empty']) {
         const profile = capture.scenarios.find(scenario => scenario.id === id);
