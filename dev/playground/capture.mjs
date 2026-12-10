@@ -26,7 +26,7 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         const csrfRecord = await successful('/auth/csrf');
         // Replay needs the observed response shape, never a live context secret.
         csrfRecord.response.body.csrfToken = 'offline-preview-context';
-        const caddyfileEmpty = { id: 'caddyfile-empty', requests: [await successful('/caddyfile'), await successful('/caddyfile/history')] };
+        const caddyfileEmpty = { id: 'caddyfile-empty', requests: [await successful('/caddyfile'), await successful('/caddyfile/history'), await successful('/caddyfile/variables')] };
         assert.deepEqual(caddyfileEmpty.requests[1].response.body, []);
         await successful('/metrics/config', 'PUT', { enabled: true });
         const label = await successful('/server-names/srv0', 'PUT', { name: 'Playground HTTP' });
@@ -92,7 +92,7 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         const revised = before + '\n# Localization playground snapshot\n';
         await successful('/caddyfile?fmt=false&sort=false', 'PUT', revised);
         // One save retains the previous baseline and commits the saved version.
-        const caddyfileHistory = { id: 'caddyfile-history', requests: [await successful('/caddyfile'), await successful('/caddyfile/history')] };
+        const caddyfileHistory = { id: 'caddyfile-history', requests: [await successful('/caddyfile'), await successful('/caddyfile/history'), await successful('/caddyfile/variables')] };
         const entries = caddyfileHistory.requests[1].response.body;
         assert(entries.length >= 2);
         for (const entry of entries) {
