@@ -1,5 +1,28 @@
 # Changelog
 
+## [3.11.3](https://github.com/zackwag/caddy-ui/compare/v3.11.2...v3.11.3) (2026-12-10)
+
+
+### Features
+
+* **monitoring:** log why an upstream check failed ([#644](https://github.com/zackwag/caddy-ui/issues/644)) ([6cfd700](https://github.com/zackwag/caddy-ui/commit/6cfd700920073de9da0d6302d87c3bd4a4a859d6))
+* **notifications:** add a message editor with preview and reset ([#641](https://github.com/zackwag/caddy-ui/issues/641)) ([ea3833c](https://github.com/zackwag/caddy-ui/commit/ea3833ce9711a67bdc476eaef2e647b0a5365732))
+* **notifications:** add Gotify provider ([#638](https://github.com/zackwag/caddy-ui/issues/638)) ([85001ee](https://github.com/zackwag/caddy-ui/commit/85001ee4c194461a5585664b7ebe86eaac47adaa))
+* **notifications:** support persisted message templates and priority overrides ([#639](https://github.com/zackwag/caddy-ui/issues/639)) ([0761643](https://github.com/zackwag/caddy-ui/commit/0761643efd00ec1c315e94b82aa6bee903d92a3f))
+
+
+### Code Refactoring
+
+* **frontend:** give instance status one owner ([#642](https://github.com/zackwag/caddy-ui/issues/642)) ([15617bd](https://github.com/zackwag/caddy-ui/commit/15617bda9145da1d2783eaa06c7e3f617fa7b14f)), closes [#308](https://github.com/zackwag/caddy-ui/issues/308)
+* **notifications:** define stable events and template variables ([#593](https://github.com/zackwag/caddy-ui/issues/593)) ([99830a2](https://github.com/zackwag/caddy-ui/commit/99830a225caa10f761526b3246527e5c1b6b9eed))
+* **routes:** let the backend define what each route is and supports ([#643](https://github.com/zackwag/caddy-ui/issues/643)) ([91deffe](https://github.com/zackwag/caddy-ui/commit/91deffed5bd7e076a83718dad7e451e9875ffa7a))
+
+
+### Miscellaneous Chores
+
+* **deps:** bump the production group in /src/frontend with 4 updates ([#647](https://github.com/zackwag/caddy-ui/issues/647)) ([1613af7](https://github.com/zackwag/caddy-ui/commit/1613af78609c66653b9bc68e181216f7443bf1a4))
+* release as 3.11.3 ([#649](https://github.com/zackwag/caddy-ui/issues/649)) ([0b24812](https://github.com/zackwag/caddy-ui/commit/0b24812ec743c74e332b002387d6938370bf7a09))
+
 ## [3.11.2](https://github.com/zackwag/caddy-ui/compare/v3.11.1...v3.11.2) (2026-12-09)
 
 
