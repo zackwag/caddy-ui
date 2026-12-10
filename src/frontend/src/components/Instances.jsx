@@ -11,7 +11,7 @@ import StatusDot from "./StatusDot.jsx";
 const ADMIN_URL_PLACEHOLDER = "http://caddy:2019";
 
 // A blank container name means local mode
-const EMPTY_FORM = { name: "", adminUrl: "", containerName: "", ...INSTANCE_DEFAULTS };
+const EMPTY_FORM = { name: "", adminUrl: "", containerName: "", envPath: "", ...INSTANCE_DEFAULTS };
 
 export default function Instances({ toast, confirm, onInstancesChange, instanceStatus }) {
     const { t } = useTranslation();
@@ -260,6 +260,12 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                                 <span className="field-label">{t("instances.dataPath")}</span>
                                 <div className="data-val mono">{inst.dataPath}</div>
                             </div>
+                            {inst.envPath && (
+                                <div>
+                                    <span className="field-label">{t("instances.envPath")}</span>
+                                    <div className="data-val mono">{inst.envPath}</div>
+                                </div>
+                            )}
                         </div>
                     </div>
                 ))}
@@ -362,6 +368,16 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                             onChange={e => update({ dataPath: e.target.value })}
                             placeholder={EMPTY_FORM.dataPath}
                         />
+                    </div>
+
+                    <div className="field">
+                        <label>{t("instances.envPath")}</label>
+                        <input
+                            value={form.envPath}
+                            onChange={e => update({ envPath: e.target.value })}
+                            placeholder={t("instances.envPathPlaceholder")}
+                        />
+                        <div className="hint" style={{ marginTop: 4 }}>{t("instances.envPathHint")}</div>
                     </div>
 
                     <div className="btn-row flex-end">

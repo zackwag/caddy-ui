@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const instance = id => ({
     id, name: id, adminUrl: `http://${id}:2019`, configPath: '/etc/caddy/Caddyfile',
-    logPath: '/var/log/caddy/access.log', dataPath: '/data/caddy', containerName: '', serverName: 'srv0',
+    logPath: '/var/log/caddy/access.log', dataPath: '/data/caddy', containerName: '', serverName: 'srv0', envPath: '',
 });
 
 let directory, file, instances;
@@ -149,7 +149,7 @@ describe('stored instances', () => {
         const { instances: [loaded] } = await reload([{ id: 'alpha', adminUrl: 'http://Caddy:2019/', configPath: '/etc/caddy/../caddy/Caddyfile' }]);
         expect(loaded).toEqual({
             id: 'alpha', name: 'alpha', adminUrl: 'http://caddy:2019', configPath: '/etc/caddy/Caddyfile',
-            logPath: '/var/log/caddy/access.log', dataPath: '/data/caddy', containerName: 'caddy', serverName: 'srv0',
+            logPath: '/var/log/caddy/access.log', dataPath: '/data/caddy', containerName: 'caddy', serverName: 'srv0', envPath: '',
         });
         expect(instances.getInstance('alpha')).toBe(loaded);
     });
@@ -202,6 +202,7 @@ describe('stored instances', () => {
         ['serverName', 'srv 0'],
         ['adminUrl', 'file:///etc/passwd'],
         ['logPath', '/root/access.log'],
+        ['envPath', '/root/.env'],
     ])('rejects an added or updated %s that is not safe', async (field, value) => {
         await expect(instances.addInstance({ ...instance('gamma'), [field]: value }))
             .rejects.toMatchObject({ code: 'VALIDATION_FAILED', context: { field } });

@@ -55,6 +55,31 @@ Then add the instance manually on the Instances page with Container Name left em
 
 > **Note:** When managing multiple instances in local mode, the mount paths can't collide. Two Caddy instances both using `/etc/caddy/Caddyfile` inside their own containers would need to be mounted to different paths in the backend (e.g., `/etc/caddy-prod/Caddyfile` and `/etc/caddy-staging/Caddyfile`). The same goes for data directories: only one instance can use `/data`, so mount another at e.g. `/data-staging` and set its **Data Path** to `/data-staging/caddy`.
 
+## Env file
+
+The Caddyfile editor suggests `{$VAR}` names from Caddy's environment. In Docker mode it reads the Caddy container's environment directly. In local mode it can't, so without an env file it only suggests the names the Caddyfile already uses.
+
+An instance's optional **Env File** adds the names from a `.env` or Compose `env_file`. Only names are read, never values, and only for editor suggestions. Site addresses that use `{$VAR}` still resolve from the backend's own environment in local mode.
+
+The path is read the same way as the instance's other paths, so where the file has to be depends on the mode:
+
+| Mode | Where the path is read | What to mount |
+| --- | --- | --- |
+| Docker | Inside the **Caddy container**, through `docker exec` | Mount the file into the Caddy container. A file that only exists on the host or in the caddy-ui container isn't found. |
+| Local | On the **caddy-ui backend's** filesystem | Mount the file into the `caddy-ui-backend` container. |
+
+In Docker mode the container's environment is usually all you need, so an env file only helps when it lists variables the container doesn't have. In local mode, for example:
+
+```yaml
+  caddy-ui-backend:
+    volumes:
+      - /docker/caddy/caddy.env:/etc/caddy/caddy.env:ro
+```
+
+The path must be absolute and start with `/etc/`, `/var/`, `/data/`, `/opt/`, `/tmp/` or `/home/`, like the other instance paths. Mount a host file such as `/docker/caddy/.env` at an allowed path (here `/etc/caddy/caddy.env`) rather than pointing at the host path.
+
+If the file can't be read, the editor shows no suggestions from it and doesn't report an error, since suggestions aren't essential to editing. The backend log records the failure as `ENV_FILE_READ_FAILED` with the instance and path, and `GET /api/caddyfile/variables` returns it.
+
 ## Instance switcher
 
 When more than one instance is configured, an instance switcher dropdown appears in the sidebar showing each instance with its online/offline status. Switching instances navigates to the Dashboard and reloads all data from the selected instance.
@@ -117,12 +142,13 @@ Instances can also be configured via the REST API (`POST /api/instances`) or by 
     "logPath": "/var/log/caddy-local/access.log",
     "dataPath": "/data/caddy-local/caddy",
     "containerName": "",
-    "serverName": "srv0"
+    "serverName": "srv0",
+    "envPath": "/etc/caddy-local/caddy.env"
   }
 ]
 ```
 
-Set `containerName` to the Docker container name for Docker mode, or `""` for local mode.
+Set `containerName` to the Docker container name for Docker mode, or `""` for local mode. `envPath` is optional; see [Env file](#env-file).
 
 ## Backward compatibility
 

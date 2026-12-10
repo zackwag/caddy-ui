@@ -535,7 +535,7 @@ See the [API reference](https://zackwag.github.io/caddy-ui/api.html) for endpoin
 | `PUT` | `/api/caddyfile` | Save, validate, format, and reload |
 | `POST` | `/api/caddyfile/validations` | Validate (and optionally format) without saving |
 | `POST` | `/api/caddyfile/reloads` | Reload Caddy from disk |
-| `GET` | `/api/caddyfile/variables` | List the names (not values) of environment variables Caddy can substitute as `{$VAR}` |
+| `GET` | `/api/caddyfile/variables` | List the names (not values) of environment variables Caddy can substitute as `{$VAR}`, from the container and the instance's env file |
 | `GET` | `/api/caddyfile/history` | List saved Caddyfiles and external observations |
 | `GET` | `/api/caddyfile/history/:filename` | Read a specific snapshot |
 | `GET` | `/api/caddyfile/history/:filename/changes` | Read before/after file and live-JSON data for an external observation |

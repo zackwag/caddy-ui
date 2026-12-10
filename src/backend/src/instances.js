@@ -58,6 +58,8 @@ function normalizeInstance(instance) {
         dataPath: checked('dataPath', value => validatePath(value ?? INSTANCE_DEFAULTS.dataPath)),
         containerName: checkedName(instance.containerName ?? INSTANCE_DEFAULTS.containerName, 'containerName'),
         serverName: checkedName(instance.serverName || INSTANCE_DEFAULTS.serverName, 'serverName'),
+        // Optional: where the editor finds {$VAR} names besides the container's environment.
+        envPath: checked('envPath', value => value ? validatePath(value) : ''),
     };
 }
 

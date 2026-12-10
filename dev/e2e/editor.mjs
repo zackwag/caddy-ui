@@ -734,3 +734,27 @@ test('the snippet menu replaces the native menu only where snippets or variables
     assert.equal(await page.locator('.snippet-menu-backdrop').count(), 0, 'Destroying the editor removes its menu');
     assert.equal((await stack.api('/caddyfile')).data, original, 'Nothing was saved');
 });
+
+test('an instance env file set on the Instances page adds its names to the editor\'s variables', { timeout: 90000 }, async t => {
+    const { stack, page, waitForView } = await useBrowserFixture(t);
+    await page.locator('.nav-item').filter({ hasText: en.sidebar.nav.instances }).click();
+    await page.getByRole('button', { name: en.instances.edit, exact: true }).first().click();
+    const field = page.locator('.field').filter({ hasText: en.instances.envPath });
+    await field.locator('input').fill('/etc/os-release');
+    await page.getByRole('button', { name: en.common.save, exact: true }).click();
+    await page.locator('.data-val').filter({ hasText: '/etc/os-release' }).waitFor();
+    assert.equal((await stack.api('/instances')).data.find(instance => instance.id === 'default').envPath, '/etc/os-release');
+
+    await page.locator('.nav-item').filter({ hasText: en.sidebar.nav.caddyfile }).click();
+    await waitForView('.cm-editor');
+    const editor = page.locator('.editor-wrap');
+    await editor.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText('env.test {\n\t\n}');
+    await editor.locator('.cm-line').nth(1).click({ button: 'right' });
+    const menu = page.getByRole('menu', { name: en.caddyfile.insertSnippet });
+    // From the env file inside the Caddy container, next to the container's own environment
+    await menu.getByRole('menuitem', { name: '{$PRETTY_NAME}', exact: true }).waitFor();
+    await menu.getByRole('menuitem', { name: '{$PATH}', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+});

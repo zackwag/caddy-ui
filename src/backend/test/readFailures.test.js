@@ -27,7 +27,9 @@ let baseUrl;
 beforeAll(async () => {
     server = await serve(app => {
         app.use('/api', (req, res, next) => {
-            req.instance = { id: 'default', adminUrl: 'http://caddy:2019', containerName: '', configPath: join(root, 'Caddyfile') };
+            // `?env=1` gives the instance an env file, which only the variables tests read.
+            req.instance = { id: 'default', adminUrl: 'http://caddy:2019', containerName: '', configPath: join(root, 'Caddyfile'),
+                envPath: req.query.env ? join(root, 'caddy.env') : '' };
             next();
         });
         app.use('/api/caddyfile', caddyfileRouter);
@@ -137,14 +139,24 @@ describe('certificate expiry checks', () => {
 });
 
 describe('Caddyfile variables', () => {
+    const envPath = join(root, 'caddy.env');
     afterEach(() => { delete process.env.CADDY_UI_TEST_SECRET; });
 
-    it('lists environment variable names without their values', async () => {
+    it('offers no names in local mode without an env file, never caddy/ui\'s own environment', async () => {
         process.env.CADDY_UI_TEST_SECRET = 'hunter2';
-        const { status, body } = await request('GET', '/caddyfile/variables');
+        expect(await request('GET', '/caddyfile/variables')).toEqual({ status: 200, body: [] });
+    });
+
+    it('lists the env file\'s names without their values', async () => {
+        await writeFile(envPath, '# Caddy\nUPSTREAM_KOMODO=192.168.4.70\nexport DOMAIN=example.com\n\nUPLOAD_TOKEN=hunter2\n');
+        const { status, body } = await request('GET', '/caddyfile/variables?env=1');
         expect(status).toBe(200);
-        expect(body).toContain('CADDY_UI_TEST_SECRET');
-        expect(body).toEqual([...body].sort());
+        expect(body).toEqual(['DOMAIN', 'UPLOAD_TOKEN', 'UPSTREAM_KOMODO']);
         expect(JSON.stringify(body)).not.toContain('hunter2');
+    });
+
+    it('reports an env file it can\'t read', async () => {
+        await rm(envPath, { force: true });
+        expect(await request('GET', '/caddyfile/variables?env=1')).toMatchObject({ status: 500, body: { code: 'ENV_FILE_READ_FAILED' } });
     });
 });

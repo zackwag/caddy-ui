@@ -31,6 +31,7 @@ export const ERROR_MESSAGES = Object.freeze({
     VALIDATION_FAILED: 'errors.validationFailed',
     CADDYFILE_VALIDATION_FAILED: 'errors.validationFailed',
     CADDYFILE_READ_FAILED: 'errors.caddyfileReadFailed',
+    ENV_FILE_READ_FAILED: 'errors.envFileReadFailed',
     CADDYFILE_WRITE_FAILED: 'errors.caddyfileWriteFailed',
     CADDYFILE_CHANGE_REJECTED: 'errors.caddyfileChangeRejected',
     CADDY_CHANGE_REJECTED: 'errors.caddyChangeRejected',
