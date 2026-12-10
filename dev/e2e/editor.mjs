@@ -708,8 +708,8 @@ test('the snippet menu replaces the native menu only where snippets or variables
     await line(5).click();
     await page.keyboard.press('End');
     await page.keyboard.type('respond {$GR');
-    await page.locator('.cm-tooltip-autocomplete').getByText('$GREETING', { exact: true }).waitFor();
-    await page.keyboard.press('Enter');
+    // Clicked rather than Enter: CodeMirror ignores Enter for 75ms after the list changes
+    await page.locator('.cm-tooltip-autocomplete li').filter({ hasText: /^\$GREETING$/ }).click();
     await page.keyboard.type(' ok');
     assert.equal(await line(5).textContent(), '\trespond {$GREETING} ok', 'The caret lands after the closing brace');
 

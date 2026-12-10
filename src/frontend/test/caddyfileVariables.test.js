@@ -1,7 +1,7 @@
 import { CompletionContext } from '@codemirror/autocomplete';
 import { EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
-import { variableCompletionSource, variableNames } from '../src/utils/caddyfileCompletions.js';
+import { variableCompletionSource, variableNames } from '../src/utils/caddyfileVariables.js';
 
 const source = variableCompletionSource(() => ['UPSTREAM_KOMODO', 'DOMAIN']);
 

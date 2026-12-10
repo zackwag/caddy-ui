@@ -9,7 +9,8 @@ import { EditorView, ViewPlugin, drawSelection, highlightActiveLineGutter, highl
 import { classHighlighter } from '@lezer/highlight';
 import { caddyfile } from '../lib/caddyfileMode.js';
 import { indentation, indentationKeymap, insertIndentation, insertNewlinePreservingIndent } from './caddyfileIndentation.js';
-import { caddyfileCompletionSource, isCommentAt, variableCompletionSource, variableNames } from './caddyfileCompletions.js';
+import { caddyfileCompletionSource } from './caddyfileCompletions.js';
+import { isCommentAt, variableCompletionSource, variableNames } from './caddyfileVariables.js';
 import { contextKind, foldRangeOf, isLiteralAt, structureOf } from './caddyfileStructure.js';
 import { snippetsForContext, snippetText } from './caddyfileSnippets.js';
 
