@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.11.6](https://github.com/zackwag/caddy-ui/compare/v3.11.5...v3.11.6) (2026-12-16)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump the production group across 1 directory with 3 updates ([#658](https://github.com/zackwag/caddy-ui/issues/658)) ([db2d5f9](https://github.com/zackwag/caddy-ui/commit/db2d5f95a0d4d066aceb82a0a285d0f2f7f90f02))
+* **deps:** bump the production group in /src/backend with 2 updates ([#656](https://github.com/zackwag/caddy-ui/issues/656)) ([a43e50d](https://github.com/zackwag/caddy-ui/commit/a43e50d33166ff1b07413567884b3bd3d1f6e2c6))
+
 ## [3.11.5](https://github.com/zackwag/caddy-ui/compare/v3.11.4...v3.11.5) (2026-12-10)
 
 
