@@ -22,15 +22,15 @@
         "test:cloud-metadata": "python3 -m unittest discover -s cloud-metadata -p 'test_*.py'"
     },
     "devDependencies": {
-        "@codemirror/view": "^6.44.2",
+        "@codemirror/view": "^6.44.3",
         "@vitejs/plugin-react": "^6.3.1",
-        "i18next": "^27.2.11",
-        "playwright": "1.65.2",
+        "i18next": "^27.2.12",
+        "playwright": "1.66.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "react-i18next": "^18.0.3",
         "react-router-dom": "^7.18.7",
-        "vite": "^8.4.1",
+        "vite": "^8.4.2",
         "vitest": "^5.1.2",
         "yaml": "2.9.1"
     }
