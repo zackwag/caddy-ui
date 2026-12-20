@@ -57,6 +57,22 @@ describe('container output snapshots', () => {
     });
 });
 
+describe("hiding caddy/ui's own requests", () => {
+    const own = stamp(2, '{"logger":"admin.api","headers":{"User-Agent":["caddy-ui"]}}');
+
+    it('reads further back so the snapshot still has its lines', async () => {
+        dockerWrites({ stderr: [`${stamp(1, 'kept')}\n${own}\n`] });
+        expect(await (await fetch(url + '?excludeOwn=true')).json()).toEqual({ lines: ['kept'] });
+        expect(spawn.mock.calls[0][1]).toContain('2000');
+    });
+
+    it('applies to live lines', async () => {
+        dockerWrites({ stderr: [`${own}\n${stamp(3, 'kept')}\n`] });
+        const response = await fetch(url + '/stream?excludeOwn=true');
+        expect(await response.text()).toBe('data: {"line":"kept"}\n\n');
+    });
+});
+
 describe('live container output', () => {
     it('sends lines from both streams, joining split chunks', async () => {
         const line = stamp(1, 'from stderr') + '\n';

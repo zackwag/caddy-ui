@@ -59,7 +59,7 @@ Then add the instance manually on the Instances page with Container Name left em
 
 The **Logs** page reads the instance's log file (**Log Path**) by default. In Docker mode you can set **Log Source** to **Container output** instead, for a Caddy that logs to stdout or stderr, which is Caddy's default. The page then shows the same lines as `docker logs`, from both streams.
 
-- Nothing is filtered out, so access logs appear together with Caddy's own messages, such as `admin.api` requests from caddy/ui. Use the search box and level buttons to narrow them down.
+- Access logs appear together with Caddy's own messages. **Hide caddy/ui**, on by default, hides the requests caddy/ui makes itself (see [Logs](api.md#empty-and-unavailable-results)).
 - Caddy only logs requests for sites with a `log` directive. Without one, container output holds just Caddy's own messages.
 - The **Log Configuration** card is hidden, because saving it writes a `log { output file ... }` block that moves the logs out of the container output. Edit logging on the Caddyfile page instead.
 - The container's logging driver must support reading (`json-file`, `local` and `journald` do, and so does any other driver while Docker's dual logging is on).

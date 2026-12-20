@@ -7,11 +7,17 @@ import { execInInstance, followContainerLogs, parseContainerLogLine, readContain
 import { errorDefinition } from '../errorRegistry.js';
 import { openEventStream } from '../eventStream.js';
 import { logReadError } from '../logReadError.js';
+import { isOwnRequest } from '../ownRequests.js';
 import logger, { getRecentLogEntries, subscribeToLogs } from '../logger.js';
 
 const router = Router();
 const appLogsRouter = Router();
 const TAIL_LINES = 200;
+// How far back a snapshot reads when it hides caddy/ui's own requests, which
+// can be most of an idle Caddy's log.
+const SCAN_LINES = 2000;
+
+const excludesOwn = req => req.query.excludeOwn === 'true';
 
 appLogsRouter.get('/', (req, res) => {
     res.json({ entries: getRecentLogEntries(TAIL_LINES) });
@@ -64,17 +70,19 @@ router.put('/config', async (req, res) => {
 
 router.get('/', async (req, res) => {
     const { logPath, logSource, containerName } = req.instance;
-    let stdout;
+    const fromContainer = logSource === 'container';
+    const count = excludesOwn(req) ? SCAN_LINES : TAIL_LINES;
+    let lines;
     try {
-        if (logSource === 'container') {
-            res.json({ lines: await readContainerLogs(containerName, TAIL_LINES) });
-            return;
-        }
-        ({ stdout } = await execInInstance(containerName, 'tail', ['-n', String(TAIL_LINES), '--', logPath]));
+        lines = fromContainer ? await readContainerLogs(containerName, count)
+            : (await execInInstance(containerName, 'tail', ['-n', String(count), '--', logPath])).stdout.split('\n').filter(Boolean);
     } catch (cause) {
         throw logReadError(cause, req.instance);
     }
-    res.json({ lines: stdout.split('\n').filter(Boolean), path: logPath });
+    if (excludesOwn(req)) {
+        lines = lines.filter(line => !isOwnRequest(line)).slice(-TAIL_LINES);
+    }
+    res.json({ lines, ...(fromContainer ? {} : { path: logPath }) });
 });
 
 // Calls back with each non-empty line a process writes to a stream.
@@ -91,8 +99,14 @@ function onLines(stream, handle) {
 router.get('/stream', async (req, res) => {
     const { logPath, logSource, containerName } = req.instance;
     const fromContainer = logSource === 'container';
+    const excludeOwn = excludesOwn(req);
     let proc;
     const send = openEventStream(res, () => proc?.kill());
+    const sendLine = line => {
+        if (!excludeOwn || !isOwnRequest(line)) {
+            send({ line });
+        }
+    };
 
     let stderr = '';
     let reported = false;
@@ -121,13 +135,13 @@ router.get('/stream', async (req, res) => {
             if (!entry) {
                 collectStderr(line + '\n');
             } else if (entry.text) {
-                send({ line: entry.text });
+                sendLine(entry.text);
             }
         };
         onLines(proc.stdout, handle);
         onLines(proc.stderr, handle);
     } else {
-        onLines(proc.stdout, line => send({ line }));
+        onLines(proc.stdout, sendLine);
         proc.stderr.on('data', chunk => collectStderr(chunk.toString()));
     }
     proc.on('error', reportFailure);

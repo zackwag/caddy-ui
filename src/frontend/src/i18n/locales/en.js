@@ -464,6 +464,8 @@ export default {
         noMatchingLines: 'No lines match the current filter',
         noLinesLoaded: 'No log lines loaded',
         unavailable: 'Logs unavailable',
+        hideOwn: 'Hide caddy/ui',
+        hideOwnHint: "Hide the requests caddy/ui sends to Caddy: admin API polling and route checks",
     },
 
     metrics: {

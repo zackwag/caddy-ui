@@ -2224,6 +2224,7 @@ export const css = `
   .btn.btn-ghost.level-btn--error.is-active, .btn.btn-ghost.level-btn--error:hover { border-color: var(--danger); color: var(--danger); }
   .btn.btn-ghost.level-btn--warn.is-active,  .btn.btn-ghost.level-btn--warn:hover  { border-color: var(--warn);   color: var(--warn); }
   .btn.btn-ghost.level-btn--info.is-active,  .btn.btn-ghost.level-btn--info:hover  { border-color: var(--accent2); color: var(--accent2); }
+  .btn.btn-ghost.log-filter-btn.is-active { border-color: var(--accent); color: var(--accent); }
 
   /* ── Utility: Editor toolbar ──────────────────────────────────────────────── */
 

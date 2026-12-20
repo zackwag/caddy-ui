@@ -52,6 +52,15 @@ describe('Caddy log snapshots', () => {
         expect(execInInstance).toHaveBeenCalledWith('caddy', 'tail', ['-n', '200', '--', instance.logPath]);
     });
 
+    it("can hide caddy/ui's own requests from a log file", async () => {
+        const own = '{"logger":"admin.api","headers":{"User-Agent":["caddy-ui"]}}';
+        execInInstance.mockResolvedValue({ stdout: ['older', ...Array.from({ length: 200 }, (_, i) => `line ${i}`), own].join('\n') });
+        const { lines } = await (await fetch(url + '?excludeOwn=true')).json();
+        expect(lines).toHaveLength(200);
+        expect(lines.at(-1)).toBe('line 199');
+        expect(execInInstance).toHaveBeenCalledWith('caddy', 'tail', ['-n', '2000', '--', instance.logPath]);
+    });
+
     it.each(failures)('reports %s accurately with correlated private diagnostics', async (_name, detail, status) => {
         execInInstance.mockRejectedValue(failure(detail));
         const response = await fetch(url);

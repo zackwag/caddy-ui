@@ -5,9 +5,9 @@ import tls from 'tls';
 import { caddyLocalRootCertificate } from './caddy.js';
 import { getServers } from './observations.js';
 import { getHost } from './upstreamChecks.js';
+import { ROUTE_CHECK_USER_AGENT } from './ownRequests.js';
 
 const PROBE_TIMEOUT_MS = 5000;
-const USER_AGENT = 'caddy-ui-route-check';
 
 // First TCP port a server listens on. Listen addresses look like ":443",
 // "0.0.0.0:8443" or "tcp/:443"; "udp/..." entries are HTTP/3 and skipped.
@@ -107,7 +107,7 @@ function probeRoute(connectHost, ca, { host, scheme, port }) {
             agent: false,
             // Browser-like Accept: some apps only render their page for
             // clients that ask for HTML (transfer.sh 500s on GET / otherwise)
-            headers: { Host: host, 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' },
+            headers: { Host: host, 'User-Agent': ROUTE_CHECK_USER_AGENT, Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' },
             // We connect to the instance's address, so check the certificate
             // against the route's host instead
             ...(scheme === 'https' && { ca, servername: isIP(host) ? undefined : host, checkServerIdentity: (_, cert) => tls.checkServerIdentity(host, cert) }),

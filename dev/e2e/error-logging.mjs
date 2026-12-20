@@ -193,7 +193,7 @@ test('Caddy logs distinguish failed reads from empty files and recover after ref
 
 test('Caddy logs surface legacy HTTP 200 read errors without exposing raw server details', options, async t => {
     const { page, go } = await scenario(t);
-    const endpoint = '**/api/logs';
+    const endpoint = /\/api\/logs(\?|$)/;
     await page.route(endpoint, route => route.fulfill({ status: 200, contentType: 'application/json',
         body: JSON.stringify({ lines: [], error: 'private legacy container failure' }),
     }));
@@ -223,6 +223,10 @@ test('an instance can read container output instead of a log file', options, asy
 
     await page.locator('.nav-item').filter({ hasText: en.sidebar.nav.logs }).click();
     await page.locator('.log-line').filter({ hasText: 'serving initial configuration' }).first().waitFor();
+    const ownRequest = '"User-Agent":["caddy-ui"]';
+    assert.equal(await page.locator('.log-line').filter({ hasText: ownRequest }).count(), 0, "caddy/ui's own requests are hidden by default");
+    await page.getByRole('button', { name: en.logs.hideOwn, exact: true }).click();
+    await page.locator('.log-line').filter({ hasText: ownRequest }).first().waitFor();
     assert.equal(await page.locator('.card-header--clickable').filter({ hasText: en.logs.configuration }).count(), 0,
         'Saving a log file configuration would take the logs out of the container output');
 
