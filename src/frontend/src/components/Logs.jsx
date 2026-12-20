@@ -10,7 +10,7 @@ import { apiFetch, instanceUrl } from "../utils/api.js";
 import { downloadText } from "../utils/download.js";
 import { LEVEL_CLASSES, lineLevel, readLogResponse, resolveLogSource, SOURCES } from "../utils/logSource.js";
 
-export default function Logs({ toast, noInstances }) {
+export default function Logs({ toast, noInstances, containerLogs }) {
     const { t } = useTranslation();
     const location = useLocation();
     const [lines, setLines] = useState([]);
@@ -67,7 +67,10 @@ export default function Logs({ toast, noInstances }) {
         };
     }, [loadLines]);
 
-    const needsConfig = source === "caddy" && !logConfig;
+    // The configuration card writes logs to a file, which would take them out
+    // of the container output this instance reads.
+    const showConfig = source === "caddy" && !containerLogs;
+    const needsConfig = showConfig && !logConfig;
     useEffect(() => {
         if (!needsConfig) {
             return;
@@ -179,7 +182,7 @@ export default function Logs({ toast, noInstances }) {
                 <button className={`btn ${source === "app" ? "btn-primary" : "btn-ghost"}`} onClick={() => setSource("app")}>caddy/ui</button>
             </div>
 
-            {source === "caddy" && (
+            {showConfig && (
             <ConfigCard title={t("logs.configuration")} enabled={logConfig?.enabled} open={configOpen} onToggle={() => setConfigOpen(o => !o)}>
                 {!logConfig && (
                     configError ? <div className="card-body" role="alert">{localizeError(configError, t)}</div>

@@ -16,7 +16,11 @@ export const INSTANCE_DEFAULTS = Object.freeze({
     dataPath: '/data/caddy',
     containerName: 'caddy',
     serverName: 'srv0',
+    logSource: 'file',
 });
+
+// Where the Logs view reads Caddy's output: logPath, or `docker logs`.
+const LOG_SOURCES = ['file', 'container'];
 
 const invalidField = (field, cause) => new AppError('VALIDATION_FAILED', { cause, context: { field } });
 
@@ -33,7 +37,8 @@ function checkedName(value, field) {
 // The only form of an instance the rest of the backend sees: every field
 // present, paths resolved and the admin URL normalized, so requests and
 // background work key per-instance state the same way. Omitted fields take
-// INSTANCE_DEFAULTS; an empty container name is local mode. Throws
+// INSTANCE_DEFAULTS; an empty container name is local mode, which has no
+// container output and so always reads its log file. Throws
 // VALIDATION_FAILED naming the field that isn't safe.
 function normalizeInstance(instance) {
     if (!instance || typeof instance !== 'object' || Array.isArray(instance)) {
@@ -49,14 +54,20 @@ function normalizeInstance(instance) {
     if (typeof instance.id !== 'string' || !instance.id) {
         throw invalidField('id');
     }
+    const logSource = instance.logSource ?? INSTANCE_DEFAULTS.logSource;
+    if (!LOG_SOURCES.includes(logSource)) {
+        throw invalidField('logSource');
+    }
+    const containerName = checkedName(instance.containerName ?? INSTANCE_DEFAULTS.containerName, 'containerName');
     return {
         id: instance.id,
         name: typeof instance.name === 'string' && instance.name ? instance.name : instance.id,
         adminUrl: checked('adminUrl', validateUrl),
         configPath: checked('configPath', value => validatePath(value ?? INSTANCE_DEFAULTS.configPath)),
         logPath: checked('logPath', value => validatePath(value ?? INSTANCE_DEFAULTS.logPath)),
+        logSource: containerName ? logSource : 'file',
         dataPath: checked('dataPath', value => validatePath(value ?? INSTANCE_DEFAULTS.dataPath)),
-        containerName: checkedName(instance.containerName ?? INSTANCE_DEFAULTS.containerName, 'containerName'),
+        containerName,
         serverName: checkedName(instance.serverName || INSTANCE_DEFAULTS.serverName, 'serverName'),
         // Optional: where the editor finds {$VAR} names besides the container's environment.
         envPath: checked('envPath', value => value ? validatePath(value) : ''),

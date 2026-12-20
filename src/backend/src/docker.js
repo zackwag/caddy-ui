@@ -99,6 +99,34 @@ export function spawnInInstance(containerName, cmd, args) {
     return spawn(cmd, args, { shell: false });
 }
 
+// Docker's timestamps order stdout against stderr, and tell the container's
+// lines apart from Docker's own errors, which have none.
+function containerLogArgs(containerName, options) {
+    assertSafeCommand(containerName);
+    return ['logs', '--timestamps', ...options, '--', containerName];
+}
+
+// A line the container wrote, or null for one from Docker itself.
+// shortcut: Docker splits lines over 16 KB and stamps each part, so a longer
+// line keeps the later stamps; rejoin parts if Caddy lines get that long.
+export function parseContainerLogLine(line) {
+    const match = /^(\d{4}-\d\d-\d\dT\S+) ([^]*?)\r?$/.exec(line);
+    return match && { time: match[1], text: match[2] };
+}
+
+// The container's last lines from stdout and stderr, oldest first.
+export async function readContainerLogs(containerName, count) {
+    const { stdout, stderr } = await execAndCollect('docker', containerLogArgs(containerName, ['--tail', String(count)]));
+    return `${stdout}\n${stderr}`.split('\n').map(parseContainerLogLine).filter(entry => entry?.text)
+        .sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0)
+        .map(entry => entry.text);
+}
+
+// Returns the raw spawned process. Its lines need parseContainerLogLine.
+export function followContainerLogs(containerName) {
+    return spawn('docker', containerLogArgs(containerName, ['--tail', '0', '--follow']), { shell: false });
+}
+
 // The instance's Caddy version, or 'unknown' when its binary can't say, which
 // /api/status/process reports as is.
 export async function getCaddyVersion(containerName) {

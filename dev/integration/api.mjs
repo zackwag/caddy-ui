@@ -89,6 +89,13 @@ test('real backend: container lifecycle and UI registration are independent', { 
     assert((await stack.api('/logs', { instanceId: betaId })).data.lines.some(line => line.includes('beta-only')));
     assert(!(await stack.api('/logs')).data.lines.some(line => line.includes('beta-only')));
 
+    // Caddy's own messages go to stderr, which only the container output has.
+    assert.equal((await stack.api('/instances/' + betaId, { method: 'PUT', body: { logSource: 'container' } })).status, 200);
+    const containerLogs = await stack.api('/logs', { instanceId: betaId });
+    assert.equal(containerLogs.status, 200);
+    assert(containerLogs.data.lines.some(line => line.includes('serving initial configuration')), JSON.stringify(containerLogs.data));
+    assert(!containerLogs.data.lines.some(line => line.includes('beta-only')));
+
     await stack.harness.stop('alpha');
     assert.equal((await stack.harness.inspect('container', stack.harness.resource('alpha'))).State.Running, false);
     assert.equal((await stack.api('/instances')).data.length, 2);

@@ -3,7 +3,7 @@ import { AppError, asAppError, errorChain, publicError } from '../AppError.js';
 import { changeResultFields, readCaddyfile, saveCaddyfileChange } from '../caddyfileChange.js';
 import { parseLogConfig, updateLogConfig, validateLogConfig } from '../caddyfileLogging.js';
 import { validateCaddyfile } from '../caddyfileRuntime.js';
-import { execInInstance, spawnInInstance } from '../docker.js';
+import { execInInstance, followContainerLogs, parseContainerLogLine, readContainerLogs, spawnInInstance } from '../docker.js';
 import { errorDefinition } from '../errorRegistry.js';
 import { openEventStream } from '../eventStream.js';
 import { logReadError } from '../logReadError.js';
@@ -63,9 +63,13 @@ router.put('/config', async (req, res) => {
 });
 
 router.get('/', async (req, res) => {
-    const { logPath, containerName } = req.instance;
+    const { logPath, logSource, containerName } = req.instance;
     let stdout;
     try {
+        if (logSource === 'container') {
+            res.json({ lines: await readContainerLogs(containerName, TAIL_LINES) });
+            return;
+        }
         ({ stdout } = await execInInstance(containerName, 'tail', ['-n', String(TAIL_LINES), '--', logPath]));
     } catch (cause) {
         throw logReadError(cause, req.instance);
@@ -73,12 +77,23 @@ router.get('/', async (req, res) => {
     res.json({ lines: stdout.split('\n').filter(Boolean), path: logPath });
 });
 
+// Calls back with each non-empty line a process writes to a stream.
+function onLines(stream, handle) {
+    let buffer = '';
+    stream.on('data', chunk => {
+        buffer += chunk.toString();
+        const parts = buffer.split('\n');
+        buffer = parts.pop();
+        parts.filter(Boolean).forEach(handle);
+    });
+}
+
 router.get('/stream', async (req, res) => {
-    const { logPath, containerName } = req.instance;
+    const { logPath, logSource, containerName } = req.instance;
+    const fromContainer = logSource === 'container';
     let proc;
     const send = openEventStream(res, () => proc?.kill());
 
-    let buffer = '';
     let stderr = '';
     let reported = false;
     const reportFailure = cause => {
@@ -93,25 +108,34 @@ router.get('/stream', async (req, res) => {
         send({ ...publicError(error), requestId: req.diagnosticId });
         res.end();
     };
-    try { proc = spawnInInstance(containerName, 'tail', ['-n', '0', '-f', '--', logPath]); }
-    catch (cause) { reportFailure(cause); return; }
+    try {
+        proc = fromContainer ? followContainerLogs(containerName)
+            : spawnInInstance(containerName, 'tail', ['-n', '0', '-f', '--', logPath]);
+    } catch (cause) { reportFailure(cause); return; }
 
-    proc.stdout.on('data', (chunk) => {
-        buffer += chunk.toString();
-        const parts = buffer.split('\n');
-        buffer = parts.pop();
-        for (const line of parts.filter(Boolean)) {
-            send({ line });
-        }
-    });
-
-    proc.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-8192); });
+    const collectStderr = text => { stderr = (stderr + text).slice(-8192); };
+    if (fromContainer) {
+        // Caddy writes to stderr unless configured otherwise, so both streams carry log lines.
+        const handle = line => {
+            const entry = parseContainerLogLine(line);
+            if (!entry) {
+                collectStderr(line + '\n');
+            } else if (entry.text) {
+                send({ line: entry.text });
+            }
+        };
+        onLines(proc.stdout, handle);
+        onLines(proc.stderr, handle);
+    } else {
+        onLines(proc.stdout, line => send({ line }));
+        proc.stderr.on('data', chunk => collectStderr(chunk.toString()));
+    }
     proc.on('error', reportFailure);
     proc.on('close', (code, signal) => {
         // A truncation warning on stderr is not a failed live stream. Wait for
         // close so a genuine failure includes all stderr, and report it once.
         if (code !== 0) {
-            reportFailure(Object.assign(new Error(stderr.trim() || `tail exited (${code ?? signal})`), { stderr, code }));
+            reportFailure(Object.assign(new Error(stderr.trim() || `${fromContainer ? 'docker logs' : 'tail'} exited (${code ?? signal})`), { stderr, code }));
         }
         if (!res.writableEnded) {
             res.end();

@@ -55,6 +55,17 @@ Then add the instance manually on the Instances page with Container Name left em
 
 > **Note:** When managing multiple instances in local mode, the mount paths can't collide. Two Caddy instances both using `/etc/caddy/Caddyfile` inside their own containers would need to be mounted to different paths in the backend (e.g., `/etc/caddy-prod/Caddyfile` and `/etc/caddy-staging/Caddyfile`). The same goes for data directories: only one instance can use `/data`, so mount another at e.g. `/data-staging` and set its **Data Path** to `/data-staging/caddy`.
 
+## Log source
+
+The **Logs** page reads the instance's log file (**Log Path**) by default. In Docker mode you can set **Log Source** to **Container output** instead, for a Caddy that logs to stdout or stderr, which is Caddy's default. The page then shows the same lines as `docker logs`, from both streams.
+
+- Nothing is filtered out, so access logs appear together with Caddy's own messages, such as `admin.api` requests from caddy/ui. Use the search box and level buttons to narrow them down.
+- Caddy only logs requests for sites with a `log` directive. Without one, container output holds just Caddy's own messages.
+- The **Log Configuration** card is hidden, because saving it writes a `log { output file ... }` block that moves the logs out of the container output. Edit logging on the Caddyfile page instead.
+- The container's logging driver must support reading (`json-file`, `local` and `journald` do, and so does any other driver while Docker's dual logging is on).
+
+Local mode always reads the log file, since there's no container to ask.
+
 ## Env file
 
 The Caddyfile editor suggests `{$VAR}` names from Caddy's environment. In Docker mode it reads the Caddy container's environment directly. In local mode it can't, so without an env file it only suggests the names the Caddyfile already uses.
@@ -148,7 +159,7 @@ Instances can also be configured via the REST API (`POST /api/instances`) or by 
 ]
 ```
 
-Set `containerName` to the Docker container name for Docker mode, or `""` for local mode. `envPath` is optional; see [Env file](#env-file).
+Set `containerName` to the Docker container name for Docker mode, or `""` for local mode. `logSource` is optional: `"file"` (the default) or `"container"`; see [Log source](#log-source). `envPath` is optional; see [Env file](#env-file).
 
 ## Backward compatibility
 
