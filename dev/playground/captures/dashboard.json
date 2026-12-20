@@ -738,7 +738,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/logs",
+            "path": "/logs?excludeOwn=true",
             "body": null
           },
           "response": {

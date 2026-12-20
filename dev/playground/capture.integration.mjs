@@ -44,7 +44,7 @@ test('capture real Dashboard, notification, observability, TLS, sidebar, route a
     assert.equal(metrics.requests.find(record => record.request.path === '/metrics').response.body.ok, true);
     assert.equal(metrics.requests.find(record => record.request.path === '/auth/status').response.body.publicMetrics, false);
     const logs = capture.scenarios.find(scenario => scenario.id === 'logs-default');
-    assert.deepEqual(logs.requests.map(record => record.request.path), ['/logs', '/logs/config']);
+    assert.deepEqual(logs.requests.map(record => record.request.path), ['/logs?excludeOwn=true', '/logs/config']);
     assert(logs.requests.every(record => record.request.method === 'GET' && record.response.status === 200));
     const lines = logs.requests[0].response.body.lines.map(line => JSON.parse(line));
     assert(lines.some(line => line.status === 200));
