@@ -40,7 +40,7 @@ test('a browser signs in to a remote instance on the remote caddy/ui and comes b
 
     // A remote instance shows a sign-in in place of its views.
     await page.evaluate(id => localStorage.setItem('caddy_ui_instance', id), enrolled.data.id);
-    await page.goto(origin + '/caddyfile');
+    await page.goto(origin + '/caddyfile', { waitUntil: 'domcontentloaded' });
     await page.getByText(en.federation.signInPrompt.replace('{{name}}', 'Remote').replace('{{url}}', backendUrl), { exact: true }).waitFor();
     await page.getByRole('button', { name: en.federation.signIn, exact: true }).click();
     // Each wait after the browser comes back reports what the page shows instead.
@@ -52,7 +52,8 @@ test('a browser signs in to a remote instance on the remote caddy/ui and comes b
     deny = false;
     await page.locator('.card', { hasText: backendUrl }).getByRole('button', { name: en.federation.signIn, exact: true }).click();
     await page.waitForURL(origin + '/dashboard');
-    await page.goto(origin + '/caddyfile');
+    // Within the page the callback loaded: another full reload is slow on a busy runner.
+    await page.locator('.nav-item', { hasText: en.sidebar.nav.caddyfile }).click();
     await waitForView('.cm-content:has-text("remote-marker")');
     assert.equal(visits.length, 2);
 });
