@@ -1,3 +1,4 @@
+import { AppError } from '../AppError.js';
 import { createAuthService } from '../authService.js';
 import { servesOnlyHttps } from '../externalUrls.js';
 import logger from '../logger.js';
@@ -32,4 +33,13 @@ export function authMiddleware(req, res, next) {
     }
     req.actor = authentication.getActor(req);
     next();
+}
+
+// Requires a management session for application-wide routes. API tokens are
+// limited to the instances they name, so even a management token can't reach these.
+export function sessionMiddleware(req, res, next) {
+    if (req.apiToken) {
+        throw new AppError('FORBIDDEN');
+    }
+    authMiddleware(req, res, next);
 }

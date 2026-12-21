@@ -213,4 +213,12 @@ describe('scoped read-only integration tokens', () => {
         expect((await bearer(f.url, mgmt.token, '/auth/tokens')).status).toBe(401);
         expect((await bearer(f.url, mgmt.token, '/auth/tokens', { method: 'POST' })).status).toBe(401);
     });
+
+    it('management tokens cannot reach application-wide routes, even beside a session', async () => {
+        const f = await fixture();
+        const mgmt = await f.issue(input({ scopes: ['management'] }));
+        expect((await bearer(f.url, mgmt.token, '/application', { method: 'PUT' })).status).toBe(403);
+        expect((await f.client.request('/application', { method: 'PUT', headers: { Authorization: 'Bearer ' + mgmt.token } })).status).toBe(403);
+        expect((await f.client.request('/application', { method: 'PUT' })).status).toBe(200);
+    });
 });

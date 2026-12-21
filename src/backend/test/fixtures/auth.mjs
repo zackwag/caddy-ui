@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAuthStore } from '../../src/authStore.js';
 import { createAuthSessions } from '../../src/authSessions.js';
-import { authMiddleware, initializeAuthentication } from '../../src/middleware/auth.js';
+import { authMiddleware, initializeAuthentication, sessionMiddleware } from '../../src/middleware/auth.js';
 import { createCrossSiteMiddleware } from '../../src/middleware/crossSite.js';
 import { parseExternalUrls } from '../../src/externalUrls.js';
 import { createCsrfMiddleware } from '../../src/middleware/csrf.js';
@@ -24,6 +24,7 @@ export async function authFixture({ env = {}, now, store } = {}) {
         app.use('/api/auth', createAuthRouter(() => service));
         app.get('/api/protected', authMiddleware, (_req, res) => res.json({ ok: true }));
         app.put('/api/protected', authMiddleware, (_req, res) => res.json({ ok: true }));
+        app.put('/api/application', sessionMiddleware, (_req, res) => res.json({ ok: true }));
         app.get('/api/actor', authMiddleware, (req, res) => res.json({ actor: req.actor }));
         for (const path of ['/status', '/metrics', '/metrics/raw']) {
             app.get('/api' + path, authMiddleware, instanceMiddleware, (req, res) => res.json({ instanceId: req.instance.id }));

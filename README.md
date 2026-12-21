@@ -103,7 +103,7 @@ instances, administrator login, and responsive dark/light themes.
 - Certificate expiry checks, orphan/superseded/expired certificate cleanup, and root CA download
 - Caddyfile snapshots on save, live SSE logs, and access-log configuration
 - Persistent server labels, route notes and UI settings
-- Administrator cookie sessions, CSRF protection and scoped read-only integration tokens
+- Administrator cookie sessions, CSRF protection and scoped integration and federation tokens
 - Caddy process/HTTP metrics, metrics configuration, and optional public Prometheus scraping
 - Structured JSON logs (`LOG_LEVEL`) and status/uptime data for Homepage widgets
 <!-- dockerhub:backend:end -->
@@ -521,7 +521,7 @@ See the [API reference](https://zackwag.github.io/caddy-ui/api.html) for endpoin
 | `DELETE` | `/api/auth/passkeys/:id` | Remove with fresh credential proof; revoke old sessions and renew this one (management + CSRF) |
 | `POST` | `/api/auth/recovery` | Reset password using a recovery key and rotate that key (CSRF required) |
 | `GET` | `/api/auth/tokens` | List token metadata (management session only) |
-| `POST` | `/api/auth/tokens` | Create a read-only integration token (session + CSRF) |
+| `POST` | `/api/auth/tokens` | Create an integration or federation token (session + CSRF) |
 | `DELETE` | `/api/auth/tokens/:id` | Revoke an integration token (session + CSRF) |
 | `GET` | `/api/auth/status` | Read authentication, enrollment and session state without credentials |
 | `GET` | `/api/metrics` | Parsed HTTP metrics for the Metrics tab |

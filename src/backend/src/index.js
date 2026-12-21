@@ -5,7 +5,7 @@ import { getInstances, loadInstances, onInstanceRemoved, onInstanceSaved, stored
 import logger from './logger.js';
 import { diagnosticMiddleware, errorHandler } from './errorReporting.js';
 import { parseExternalUrls } from './externalUrls.js';
-import { authMiddleware, initializeAuthentication } from './middleware/auth.js';
+import { authMiddleware, initializeAuthentication, sessionMiddleware } from './middleware/auth.js';
 import { createCrossSiteMiddleware, misnamedExternalUrlVariables } from './middleware/crossSite.js';
 import { createCsrfMiddleware } from './middleware/csrf.js';
 import { createApiTokenMiddleware } from './middleware/apiToken.js';
@@ -122,14 +122,14 @@ app.get('/api/version', (req, res) => {
     res.json({ version: APP_VERSION, update: getUpdateInfo({ backend: APP_VERSION, frontend }) });
 });
 
-// Instance, settings, custom-theme and notification routes require auth but not instance middleware
-app.use('/api/instances', authMiddleware, instancesRouter);
-app.use('/api/settings', authMiddleware, settingsRouter);
-app.use('/api/custom-themes', authMiddleware, customThemesRouter);
+// Instance, settings, custom-theme and notification routes require a session but not instance middleware
+app.use('/api/instances', sessionMiddleware, instancesRouter);
+app.use('/api/settings', sessionMiddleware, settingsRouter);
+app.use('/api/custom-themes', sessionMiddleware, customThemesRouter);
 // Notification settings cover every instance, so they work with none configured
-app.use('/api/notifications', authMiddleware, notificationsRouter);
+app.use('/api/notifications', sessionMiddleware, notificationsRouter);
 // Covers application-wide actions and every instance's, including removed ones
-app.use('/api/audit', authMiddleware, auditRouter);
+app.use('/api/audit', sessionMiddleware, auditRouter);
 
 // GET /api/languages -- always public, non-sensitive
 app.get('/api/languages', (req, res) => res.json({
@@ -138,7 +138,7 @@ app.get('/api/languages', (req, res) => res.json({
 }));
 // caddy/ui application logs are global and must remain available even when
 // there is no valid Caddy instance to attach to the request.
-app.use('/api/logs/app', authMiddleware, appLogsRouter);
+app.use('/api/logs/app', sessionMiddleware, appLogsRouter);
 
 // Metrics reads are public if CADDY_UI_PUBLIC_METRICS=true, otherwise they
 // require auth. Configuring metrics always does.

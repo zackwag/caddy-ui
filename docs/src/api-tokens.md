@@ -1,10 +1,10 @@
-# Read-only API tokens
+# API tokens
 
 Create tokens under **Security → API tokens** in the sidebar after signing in. Give each integration its own name, select permissions and specific Caddy instances, and choose an expiry. Copy the token when it is displayed: it cannot be retrieved later. Tokens are not saved in browser storage. If a token is lost, revoke it and create another.
 
 While the one-time token is visible, Close and Escape are disabled. Choose **I have saved the token** to continue, or **Discard and revoke token** to invalidate it before hiding it. Failed revocation keeps the token visible so you can retry. Closing the browser or reloading can still lose an unsaved token; revoke that entry after signing in again.
 
-The UI offers 30, 90 or 365 days; the API accepts 1–365 days. Up to 64 token records, including expired ones, can be stored. Revoke unused or expired tokens before reaching that limit. There is no write scope, wildcard instance scope or automatic access to instances added later.
+The UI offers 30, 90 or 365 days; the API accepts 1–365 days. Up to 64 token records, including expired ones, can be stored. Revoke unused or expired tokens before reaching that limit. There is no wildcard instance scope or automatic access to instances added later.
 
 ## Permissions
 
@@ -12,8 +12,11 @@ The UI offers 30, 90 or 365 days; the API accepts 1–365 days. Up to 64 token r
 | --- | --- |
 | `status:read` | `GET` / `HEAD /api/status` |
 | `metrics:read` | `GET` / `HEAD /api/metrics`, `/api/metrics/raw` |
+| `management` | Any method on the permitted instances' routes, such as Caddyfile, routes, logs and TLS |
 
-Other routes are denied, including status process details, metrics configuration, Caddyfile, logs, settings, discovery and authentication endpoints. Supplying a valid administrator cookie alongside a bearer token does not broaden that token's access. Unknown, expired or revoked tokens are rejected without falling back to cookie authentication or public metrics.
+The `management` scope is for [federation](https://github.com/zackwag/caddy-ui/issues/476): create it on the remote caddy/ui and paste it into the central one when enrolling the remote instance. It never reaches application-wide routes (`/api/instances`, `/api/settings`, `/api/custom-themes`, `/api/notifications`, `/api/audit`, `/api/logs/app`) or authentication endpoints, so it can't repoint an instance, add one, or manage credentials.
+
+Without `management`, other routes are denied, including status process details, metrics configuration, Caddyfile, logs, settings, discovery and authentication endpoints. Supplying a valid administrator cookie alongside a bearer token does not broaden that token's access. Unknown, expired or revoked tokens are rejected without falling back to cookie authentication or public metrics.
 
 Status tokens receive availability, instance ID/name, aggregate server/route/upstream counts, uptime and the existing TLS flag. They do not receive the Caddy admin URL or server names/listener addresses (`adminUrl` and `servers`). Administrator sessions retain the full status response. Metrics remain more detailed: Caddy metric labels and permitted instances' historical series can contain hostnames and upstream addresses; grant `metrics:read` only to integrations that need them.
 
@@ -33,10 +36,9 @@ The [integration examples](integrations.md) show Homepage and Prometheus configu
 
 ## CSRF and session boundaries
 
-Bearer authentication is read-only. No POST, PUT, PATCH or DELETE request can be authorized with these tokens, even with a valid CSRF token or administrator cookie. There is no CSRF exemption for token-backed writes.
+Only `management` tokens can authorize POST, PUT, PATCH or DELETE requests. Read-only scopes can't, even with a valid CSRF token or administrator cookie. Bearer requests don't need a CSRF token: the browser never attaches the Authorization header by itself, and CORS is not enabled.
 
-Creation and revocation use the existing browser session and require its `X-CSRF-Token`. Listing token metadata also requires the administrator session. The existing Origin/Referer checks remain active; CORS is not enabled. Safe bearer reads do not need a CSRF token because the secret is sent explicitly in the Authorization header rather than automatically attached by the browser.
-
+Creation and revocation use the existing browser session and require its `X-CSRF-Token`. Listing token metadata also requires the administrator session. The existing Origin/Referer checks remain active; CORS is not enabled. 
 Other authentication schemes forwarded by a proxy, such as HTTP Basic, do not grant API access. They leave the existing cookie/session checks in place so the UI can work behind a separately authenticated proxy.
 
 | Management request | Body |
