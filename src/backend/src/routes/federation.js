@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { AppError } from '../AppError.js';
 import { audited } from '../auditLog.js';
 import { FEDERATION_SESSION_MS } from '../federationSessions.js';
-import { getInstances } from '../instances.js';
+import { getInstances, isRemoteInstance } from '../instances.js';
+import { centralSessionId } from '../remoteSessions.js';
 
 // What a central caddy/ui is asking for, checked before the administrator sees it.
 function requestedAccess(federation, { client, instance }) {
@@ -16,9 +17,39 @@ function requestedAccess(federation, { client, instance }) {
     return { client, instance: { id: target.id, name: target.name } };
 }
 
-// Session only (mounted behind sessionMiddleware): approving access is the administrator's call.
-export function createFederationRouter(federation) {
+// The origin this browser reached us at, where the remote sends it back. Browsers
+// send Origin on every POST, and the remote checks it against its own allowlist.
+function browserOrigin(req) {
+    const origin = req.get('origin');
+    try {
+        if (origin && new URL(origin).origin === origin) {
+            return origin;
+        }
+    } catch {
+        // Falls through to the refusal below.
+    }
+    throw new AppError('VALIDATION_FAILED', { context: { field: 'origin' } });
+}
+
+// Session only (mounted behind sessionMiddleware): both sides are the administrator's call.
+// `federation` is this backend as a remote, `remotes` this backend as a central.
+export function createFederationRouter(federation, remotes) {
     const router = Router();
+
+    // POST /api/federation/authorize -- start signing this browser session in to a remote instance
+    router.post('/authorize', (req, res) => {
+        const instance = getInstances().find(entry => entry.id === req.body?.instance);
+        if (!isRemoteInstance(instance)) {
+            throw new AppError('INSTANCE_SELECTION_INVALID', { context: { instanceId: req.body?.instance } });
+        }
+        res.json({ url: remotes.start({ sessionId: centralSessionId(req), instance, client: browserOrigin(req) }) });
+    });
+
+    // POST /api/federation/callback -- finish it with the code the remote sent the browser back with
+    router.post('/callback', async (req, res) => {
+        const { state, code } = req.body ?? {};
+        res.json({ instanceId: await remotes.finish({ sessionId: centralSessionId(req), state, code }) });
+    });
 
     // GET /api/federation/request?client=&instance= -- what the approval page shows
     router.get('/request', (req, res) => {

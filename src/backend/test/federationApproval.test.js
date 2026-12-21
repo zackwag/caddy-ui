@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { rm, writeFile } from 'node:fs/promises';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as instances from '../src/instances.js';
+import { createRemoteSessions } from '../src/remoteSessions.js';
 import { authClient, authFixture } from './fixtures/auth.mjs';
 
 const CENTRAL = 'https://central.example';
@@ -32,12 +33,13 @@ afterAll(async () => {
     delete process.env.AUDIT_LOG_PATH;
 });
 
-async function signedIn() {
-    const f = await authFixture({ federationCentrals: [CENTRAL] });
+async function signedIn(options) {
+    const f = await authFixture({ federationCentrals: [CENTRAL], ...options });
     fixtures.push(f);
     const client = authClient(f.url);
-    expect((await client.request('/auth/setup', { method: 'POST', body: { username: 'administrator', password: randomBytes(24).toString('base64url') } })).status).toBe(200);
-    return { ...f, client };
+    const password = randomBytes(24).toString('base64url');
+    expect((await client.request('/auth/setup', { method: 'POST', body: { username: 'administrator', password } })).status).toBe(200);
+    return { ...f, client, password };
 }
 
 const pkce = () => {
@@ -108,5 +110,31 @@ describe('federation approval on the remote backend', () => {
         const second = await approve(f);
         f.service.sessions.revokeAllSessions();
         expect((await bearer(f.url, second, '/status')).status).toBe(401);
+    });
+
+    it('starts a central sign-in to a remote instance from the browser\'s origin, and finishes it in the same session', async () => {
+        const exchanged = [];
+        const remotes = createRemoteSessions({ fetch: async (backendUrl, path, init) => {
+            exchanged.push({ backendUrl, path, body: JSON.parse(init.body) });
+            return Response.json({ token: 'cuf_' + 'r'.repeat(43), instanceId: 'default', expiresAt: new Date(Date.now() + 60_000).toISOString() });
+        } });
+        const f = await signedIn({ remotes });
+        const origin = { Origin: f.url, 'Sec-Fetch-Site': 'same-origin' };
+        expect((await f.client.request('/federation/authorize', { method: 'POST', body: { instance: 'default' }, headers: origin })).data.code).toBe('INSTANCE_SELECTION_INVALID');
+        const started = await f.client.request('/federation/authorize', { method: 'POST', body: { instance: 'relay' }, headers: origin });
+        const url = new URL(started.data.url);
+        expect(url.origin + url.pathname).toBe('http://10.0.0.2:3001/federation/authorize');
+        expect(url.searchParams.get('client')).toBe(f.url);
+
+        const other = authClient(f.url);
+        expect((await other.request('/auth/sessions', { method: 'POST', body: { username: 'administrator', password: f.password } })).status).toBe(200);
+        const stolen = await other.request('/federation/callback', { method: 'POST', body: { state: url.searchParams.get('state'), code: 'code' } });
+        expect([stolen.status, stolen.data.code]).toEqual([400, 'FEDERATION_CODE_INVALID']);
+        expect(exchanged).toEqual([]);
+
+        const again = new URL((await f.client.request('/federation/authorize', { method: 'POST', body: { instance: 'relay' }, headers: origin })).data.url);
+        const finished = await f.client.request('/federation/callback', { method: 'POST', body: { state: again.searchParams.get('state'), code: 'code' } });
+        expect(finished.data).toEqual({ instanceId: 'relay' });
+        expect(exchanged).toEqual([{ backendUrl: 'http://10.0.0.2:3001', path: '/federation/sessions', body: { code: 'code', verifier: expect.any(String), client: f.url } }]);
     });
 });

@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { isRemoteInstance } from '../instances.js';
-import { getFederationToken } from '../federationTokens.js';
+import { centralSessionId, remoteSessions } from '../remoteSessions.js';
 import { FEDERATION_HEADER, federationFetch } from '../federationTransport.js';
 import { AppError } from '../AppError.js';
 
@@ -82,11 +82,17 @@ export function federationMiddleware(req, res, next) {
     if (req.get(FEDERATION_HEADER)) {
         return next(new AppError('REMOTE_LOOP', { message: 'A federated request cannot be forwarded again' }));
     }
-    const token = getFederationToken(req.instance.id);
+    const sessionId = centralSessionId(req);
+    const token = sessionId && remoteSessions.token(sessionId, req.instance);
     if (!token) {
-        return next(new AppError('REMOTE_AUTH_FAILED', {
-            message: 'No federation token configured for this remote instance',
-        }));
+        return next(new AppError('REMOTE_SIGN_IN_REQUIRED', { context: { instanceId: req.instance.id } }));
     }
-    proxyToRemote(req, res, token).catch(next);
+    proxyToRemote(req, res, token).catch(error => {
+        // The remote ended the session: it expired, or was revoked there.
+        if (error.code === 'REMOTE_AUTH_FAILED' && error.context?.status === 401) {
+            remoteSessions.forget(sessionId, req.instance.id);
+            return next(new AppError('REMOTE_SIGN_IN_REQUIRED', { cause: error, context: { instanceId: req.instance.id } }));
+        }
+        next(error);
+    });
 }

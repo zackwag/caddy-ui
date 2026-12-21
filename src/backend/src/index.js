@@ -43,7 +43,7 @@ import { getUpdateInfo, noteFrontendVersion, startUpdateCheck } from './updateCh
 import { forgetConfigDrift, onExternalConfigurationChange, startConfigDriftMonitor } from './configDrift.js';
 import { createProxyTrust } from './trustedProxies.js';
 import { getAvailableFonts, getEnabledLanguages } from './languages.js';
-import { loadFederationTokens, removeFederationToken } from './federationTokens.js';
+import { remoteSessions } from './remoteSessions.js';
 import { AppError } from './AppError.js';
 import { federationMiddleware } from './middleware/federation.js';
 import { createFederationSessions, parseFederationCentrals } from './federationSessions.js';
@@ -116,6 +116,7 @@ app.use('/api', createCrossSiteMiddleware(externalUrl));
 // Central caddy/ui backends this one lets an administrator approve, from CADDY_UI_FEDERATION_CENTRALS.
 const federationSessions = createFederationSessions({ centrals: parseFederationCentrals(process.env.CADDY_UI_FEDERATION_CENTRALS) });
 authentication.sessions.onAllSessionsRevoked(() => federationSessions.revokeAll());
+authentication.sessions.onSessionEnded(id => remoteSessions.endSession(id));
 
 // A federated request from this backend to itself would proxy forever.
 app.use('/api', (req, res, next) => next(req.get(FEDERATION_HEADER) === BACKEND_ID ? new AppError('REMOTE_LOOP') : undefined));
@@ -137,7 +138,7 @@ app.get('/api/version', (req, res) => {
 
 // Instance, settings, custom-theme and notification routes require a session but not instance middleware
 app.use('/api/instances', sessionMiddleware, instancesRouter);
-app.use('/api/federation', sessionMiddleware, createFederationRouter(federationSessions));
+app.use('/api/federation', sessionMiddleware, createFederationRouter(federationSessions, remoteSessions));
 app.use('/api/settings', sessionMiddleware, settingsRouter);
 app.use('/api/custom-themes', sessionMiddleware, customThemesRouter);
 // Notification settings cover every instance, so they work with none configured
@@ -192,7 +193,7 @@ await loadRouteNotes();
 await initCaddyfileTitles();
 await loadCustomThemes();
 await initUptimeHistory();
-for (const release of [forgetInstanceNotifications, forgetInstanceChecks, forgetConfigDrift, removeInstanceServerNames, releaseInstanceMaintenance, releaseInstanceNotes, removeFederationToken]) {
+for (const release of [forgetInstanceNotifications, forgetInstanceChecks, forgetConfigDrift, removeInstanceServerNames, releaseInstanceMaintenance, releaseInstanceNotes, remoteSessions.forgetInstance]) {
     onInstanceRemoved(release);
 }
 // Saving an instance can make the owner of saved legacy state provable. Not
@@ -201,7 +202,6 @@ onInstanceSaved(() => {
     claimSavedMaintenance();
     claimNotes();
 });
-await loadFederationTokens();
 await initNotifications({ apiTokens: () => authentication.apiTokenMetadata() });
 onCheckResults(notifyCheckResults);
 // An instance whose check succeeded can be read again, so a claim that

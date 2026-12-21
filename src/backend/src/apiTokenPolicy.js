@@ -1,4 +1,4 @@
-export const API_TOKEN_SCOPES = Object.freeze(['status:read', 'metrics:read', 'management']);
+export const API_TOKEN_SCOPES = Object.freeze(['status:read', 'metrics:read']);
 export const MAX_API_TOKENS = 64;
 
 function uniqueStrings(values, allowed) {
@@ -22,7 +22,7 @@ export function validApiTokenRecord(value) {
 }
 
 // Exact routes only: new endpoints never inherit integration access implicitly.
-// Management-scoped tokens bypass method and path restrictions for federation.
+// Only federation sessions hold `management`, which reaches every route of their instance.
 export function apiTokenScope(method, path, tokenScopes) {
     if (tokenScopes?.includes('management')) {
         return 'management';

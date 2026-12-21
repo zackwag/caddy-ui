@@ -11,6 +11,13 @@ vi.mock('../src/federationTransport.js', async (importOriginal) => {
     };
 });
 
+// What this browser session holds, by instance id. The store has its own tests.
+const tokens = vi.hoisted(() => new Map());
+vi.mock('../src/remoteSessions.js', () => ({
+    centralSessionId: () => 'central-session',
+    remoteSessions: { token: (_session, instance) => tokens.get(instance.id) ?? null, forget: (_session, instanceId) => tokens.delete(instanceId) },
+}));
+
 const { federationMiddleware } = await import('../src/middleware/federation.js');
 const { BACKEND_ID, FEDERATION_HEADER } = await import('../src/federationTransport.js');
 
@@ -20,17 +27,14 @@ const instancesDir = await vi.hoisted(async () => {
     const { join } = await import('node:path');
     const dir = await mkdtemp(join(tmpdir(), 'caddy-ui-fed-proxy-'));
     process.env.INSTANCES_PATH = join(dir, 'instances.json');
-    process.env.FEDERATION_TOKENS_PATH = join(dir, 'federation-tokens.json');
     return dir;
 });
 
 const instances = await import('../src/instances.js');
-const { loadFederationTokens, setFederationToken } = await import('../src/federationTokens.js');
 
 afterAll(async () => {
     await rm(instancesDir, { recursive: true, force: true });
     delete process.env.INSTANCES_PATH;
-    delete process.env.FEDERATION_TOKENS_PATH;
 });
 
 const servers = [];
@@ -61,13 +65,13 @@ async function startCentral(instanceOverride) {
     return s;
 }
 
-const TOKEN = 'cui_' + 'a'.repeat(43);
+const TOKEN = 'cuf_' + 'a'.repeat(43);
 
 describe('federationMiddleware', () => {
     beforeEach(async () => {
         await writeFile(process.env.INSTANCES_PATH, JSON.stringify([]));
         await instances.loadInstances();
-        await loadFederationTokens();
+        tokens.clear();
     });
 
     it('calls next() for local instances', async () => {
@@ -85,7 +89,7 @@ describe('federationMiddleware', () => {
                 res.json({ remote: true, auth: req.headers.authorization, instanceId: req.headers['x-instance-id'] });
             });
         });
-        await setFederationToken('remote-1', TOKEN);
+        tokens.set('remote-1', TOKEN);
         const central = await startCentral({
             id: 'remote-1', backendUrl: remote.url, remoteInstanceId: 'prod',
         });
@@ -101,7 +105,7 @@ describe('federationMiddleware', () => {
         const remote = await startRemote(app => {
             app.get('/api/status', (req, res) => res.json({ via: req.get(FEDERATION_HEADER) }));
         });
-        await setFederationToken('remote-chain', TOKEN);
+        tokens.set('remote-chain', TOKEN);
         const central = await startCentral({ id: 'remote-chain', backendUrl: remote.url, remoteInstanceId: 'default' });
         expect((await (await fetch(central.url + '/api/status')).json()).via).toBe(BACKEND_ID);
         const forwarded = await fetch(central.url + '/api/status', { headers: { [FEDERATION_HEADER]: 'another-backend' } });
@@ -113,7 +117,7 @@ describe('federationMiddleware', () => {
         const remote = await startRemote(app => {
             app.get('/api/metrics/raw', (req, res) => res.json({ url: req.originalUrl }));
         });
-        await setFederationToken('remote-route', TOKEN);
+        tokens.set('remote-route', TOKEN);
         const central = await serve(app => {
             const instance = (req, _res, next) => {
                 req.instance = { id: 'remote-route', backendUrl: remote.url, remoteInstanceId: 'default' };
@@ -131,7 +135,7 @@ describe('federationMiddleware', () => {
         const remote = await startRemote(app => {
             app.post('/api/caddyfile', (req, res) => res.json({ received: req.body }));
         });
-        await setFederationToken('remote-2', TOKEN);
+        tokens.set('remote-2', TOKEN);
         const central = await startCentral({
             id: 'remote-2', backendUrl: remote.url, remoteInstanceId: 'default',
         });
@@ -153,7 +157,7 @@ describe('federationMiddleware', () => {
                 setTimeout(() => { res.write('data: line2\n\n'); res.end(); }, 50);
             });
         });
-        await setFederationToken('remote-3', TOKEN);
+        tokens.set('remote-3', TOKEN);
         const central = await startCentral({
             id: 'remote-3', backendUrl: remote.url, remoteInstanceId: '',
         });
@@ -165,7 +169,7 @@ describe('federationMiddleware', () => {
     });
 
     it('returns REMOTE_UNAVAILABLE when remote is down', async () => {
-        await setFederationToken('remote-down', TOKEN);
+        tokens.set('remote-down', TOKEN);
         const central = await startCentral({
             id: 'remote-down', backendUrl: 'http://127.0.0.1:1', remoteInstanceId: '',
         });
@@ -174,7 +178,7 @@ describe('federationMiddleware', () => {
         expect((await res.json()).code).toBe('REMOTE_UNAVAILABLE');
     });
 
-    it('returns REMOTE_AUTH_FAILED when token is missing', async () => {
+    it('asks for a sign-in when this browser session has none for the remote', async () => {
         const remote = await startRemote(app => {
             app.get('/api/status', (_req, res) => res.json({ ok: true }));
         });
@@ -183,21 +187,34 @@ describe('federationMiddleware', () => {
             id: 'no-token', backendUrl: remote.url, remoteInstanceId: '',
         });
         const res = await fetch(central.url + '/api/status');
-        expect(res.status).toBe(502);
-        expect((await res.json()).code).toBe('REMOTE_AUTH_FAILED');
+        expect(res.status).toBe(403);
+        expect((await res.json()).code).toBe('REMOTE_SIGN_IN_REQUIRED');
     });
 
-    it('returns REMOTE_AUTH_FAILED when remote returns 401', async () => {
+    it('forgets a session the remote ended and asks for a sign-in', async () => {
         const remote = await startRemote(app => {
             app.get('/api/status', (_req, res) => res.status(401).json({ error: 'Unauthorized' }));
         });
-        await setFederationToken('remote-401', TOKEN);
+        tokens.set('remote-401', TOKEN);
         const central = await startCentral({
             id: 'remote-401', backendUrl: remote.url, remoteInstanceId: '',
         });
         const res = await fetch(central.url + '/api/status');
+        expect(res.status).toBe(403);
+        expect((await res.json()).code).toBe('REMOTE_SIGN_IN_REQUIRED');
+        expect(tokens.has('remote-401')).toBe(false);
+    });
+
+    it('keeps the session when the remote refuses one request', async () => {
+        const remote = await startRemote(app => {
+            app.get('/api/status', (_req, res) => res.status(403).json({ code: 'FORBIDDEN' }));
+        });
+        tokens.set('remote-403', TOKEN);
+        const central = await startCentral({ id: 'remote-403', backendUrl: remote.url, remoteInstanceId: '' });
+        const res = await fetch(central.url + '/api/status');
         expect(res.status).toBe(502);
         expect((await res.json()).code).toBe('REMOTE_AUTH_FAILED');
+        expect(tokens.get('remote-403')).toBe(TOKEN);
     });
 
     it('forwards query parameters to the remote', async () => {
@@ -206,7 +223,7 @@ describe('federationMiddleware', () => {
                 res.json({ filter: req.query.filter });
             });
         });
-        await setFederationToken('remote-qs', TOKEN);
+        tokens.set('remote-qs', TOKEN);
         const central = await startCentral({
             id: 'remote-qs', backendUrl: remote.url, remoteInstanceId: '',
         });

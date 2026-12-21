@@ -11,7 +11,7 @@ import StatusDot from "./StatusDot.jsx";
 const ADMIN_URL_PLACEHOLDER = "http://caddy:2019";
 
 // A blank container name means local mode
-const EMPTY_FORM = { name: "", adminUrl: "", containerName: "", envPath: "", backendUrl: "", remoteInstanceId: "", federationToken: "", ...INSTANCE_DEFAULTS };
+const EMPTY_FORM = { name: "", adminUrl: "", containerName: "", envPath: "", backendUrl: "", remoteInstanceId: "", ...INSTANCE_DEFAULTS };
 
 export default function Instances({ toast, confirm, onInstancesChange, instanceStatus }) {
     const { t } = useTranslation();
@@ -345,18 +345,6 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                                     placeholder={t("instances.remoteInstanceIdPlaceholder")}
                                 />
                                 <div className="hint" style={{ marginTop: 4 }}>{t("instances.remoteInstanceIdHint")}</div>
-                            </div>
-
-                            <div className="field">
-                                <label>{t("instances.federationToken")}</label>
-                                <input
-                                    value={form.federationToken}
-                                    onChange={e => update({ federationToken: e.target.value })}
-                                    placeholder={t("instances.federationTokenPlaceholder")}
-                                    type="password"
-                                    autoComplete="off"
-                                />
-                                <div className="hint" style={{ marginTop: 4 }}>{t("instances.federationTokenHint")}</div>
                             </div>
                         </>
                     ) : (
