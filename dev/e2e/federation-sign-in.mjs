@@ -13,7 +13,7 @@ function privateAddress() {
 }
 
 test('a browser signs in to a remote instance on the remote caddy/ui and comes back to manage it', { timeout: 150000 }, async t => {
-    const { page, stack: central, context, origin } = await useBrowserFixture(t);
+    const { page, stack: central, context, origin, waitForView } = await useBrowserFixture(t);
     const remote = await useTestStack(t, { environment: { CADDY_UI_FEDERATION_CENTRALS: origin } });
     const file = (await remote.api('/caddyfile')).data;
     assert.equal((await remote.api('/caddyfile?fmt=false&sort=false', { method: 'PUT', body: file.replace('test instance: alpha', 'test instance: remote-marker'), plain: true })).status, 200);
@@ -43,7 +43,8 @@ test('a browser signs in to a remote instance on the remote caddy/ui and comes b
     await page.goto(origin + '/caddyfile');
     await page.getByText(en.federation.signInPrompt.replace('{{name}}', 'Remote').replace('{{url}}', backendUrl), { exact: true }).waitFor();
     await page.getByRole('button', { name: en.federation.signIn, exact: true }).click();
-    await page.getByRole('alert').filter({ hasText: en.federation.denied }).waitFor();
+    // Each wait after the browser comes back reports what the page shows instead.
+    await waitForView(`[role=alert]:has-text(${JSON.stringify(en.federation.denied)})`);
     assert.equal(visits.at(-1).get('client'), origin);
     await page.getByRole('button', { name: en.federation.backToInstances, exact: true }).click();
     await page.waitForURL(origin + '/instances');
@@ -52,6 +53,6 @@ test('a browser signs in to a remote instance on the remote caddy/ui and comes b
     await page.locator('.card', { hasText: backendUrl }).getByRole('button', { name: en.federation.signIn, exact: true }).click();
     await page.waitForURL(origin + '/dashboard');
     await page.goto(origin + '/caddyfile');
-    await page.locator('.cm-content', { hasText: 'remote-marker' }).waitFor();
+    await waitForView('.cm-content:has-text("remote-marker")');
     assert.equal(visits.length, 2);
 });
