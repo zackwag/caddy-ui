@@ -47,7 +47,8 @@ async function streamUntil(response, match, timeoutMs) {
 
 test('a central caddy/ui manages a remote instance with a management token', { timeout: 180000 }, async t => {
     const remote = await useTestStack(t);
-    const central = await useTestStack(t);
+    // Public metrics on the central must not extend to the remote it manages.
+    const central = await useTestStack(t, { environment: { CADDY_UI_PUBLIC_METRICS: 'true' } });
     const remoteCaddy = remote.instances.get('alpha');
     const centralCaddy = central.instances.get('alpha');
 
@@ -108,6 +109,12 @@ test('a central caddy/ui manages a remote instance with a management token', { t
     }
     assert.equal((await central.api('/status', { instanceId: id })).data.online, true);
     assert.match((await central.api('/metrics/raw', { instanceId: id })).data, /^caddy_/m);
+    for (const path of ['/metrics', '/metrics/raw']) {
+        assert.equal((await fetch(`${central.url}/api${path}`, { headers: { 'X-Instance-Id': 'default' } })).status, 200, `public ${path}`);
+        const remoteRead = await fetch(`${central.url}/api${path}`, { headers: { 'X-Instance-Id': id } });
+        assert.equal(remoteRead.status, 401, `public ${path} for the remote`);
+        assert.equal((await remoteRead.json()).code, 'UNAUTHORIZED');
+    }
 
     // A browser opens the live log by URL, and it outlasts the transport's request timeout.
     const cookie = await signIn(central);

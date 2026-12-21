@@ -304,7 +304,7 @@ export function useTestStack(t, options = {}) {
 }
 
 // Browser fixtures pass their owner here so all services share one cleanup order.
-export async function createTestStack(scope, { project, backendEntry, additionalLanguages = 'de' } = {}) {
+export async function createTestStack(scope, { project, backendEntry, additionalLanguages = 'de', environment = {} } = {}) {
     const instances = new Map();
     let output = () => '';
     const close = () => scope.close();
@@ -318,7 +318,7 @@ export async function createTestStack(scope, { project, backendEntry, additional
         await waitForHttp(first.httpUrl + '/health', { signal: scope.signal });
         await waitForHttp(first.instance.adminUrl + '/config/', { signal: scope.signal });
         const env = isolatedBackendEnvironment(directory, first.instance, {
-            APP_VERSION: VERSION + '-' + harness.project, LOG_LEVEL: 'info', CADDY_UI_ADDITIONAL_LANGUAGES: additionalLanguages,
+            APP_VERSION: VERSION + '-' + harness.project, LOG_LEVEL: 'info', CADDY_UI_ADDITIONAL_LANGUAGES: additionalLanguages, ...environment,
         });
         await scope.run(async () => {
             await mkdir(join(directory, 'backend'), { recursive: true });

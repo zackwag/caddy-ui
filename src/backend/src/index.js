@@ -1,7 +1,7 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { loadCustomThemes } from './customThemes.js';
-import { getInstances, loadInstances, onInstanceRemoved, onInstanceSaved, storedInstanceIds } from './instances.js';
+import { getInstances, isRemoteInstance, loadInstances, onInstanceRemoved, onInstanceSaved, storedInstanceIds } from './instances.js';
 import logger from './logger.js';
 import { diagnosticMiddleware, errorHandler } from './errorReporting.js';
 import { parseExternalUrls } from './externalUrls.js';
@@ -143,8 +143,11 @@ app.use('/api/logs/app', sessionMiddleware, appLogsRouter);
 // Metrics reads are public if CADDY_UI_PUBLIC_METRICS=true, otherwise they
 // require auth. Configuring metrics always does.
 const metricsAuth = publicMetrics ? [] : [authMiddleware];
-app.get('/api/metrics/raw', metricsAuth, instanceMiddleware, federationMiddleware, rawMetrics);
-app.get('/api/metrics', metricsAuth, instanceMiddleware, federationMiddleware, metricsSummary);
+// Public metrics cover this backend's own Caddy. A remote's are read with its
+// management token, so they still need a session or a token for that instance.
+const remoteMetricsAuth = (req, res, next) => (publicMetrics && isRemoteInstance(req.instance) ? authMiddleware(req, res, next) : next());
+app.get('/api/metrics/raw', metricsAuth, instanceMiddleware, remoteMetricsAuth, federationMiddleware, rawMetrics);
+app.get('/api/metrics', metricsAuth, instanceMiddleware, remoteMetricsAuth, federationMiddleware, metricsSummary);
 
 // All other /api/* routes require a session, then a valid instance.
 // Auth runs first so unauthenticated callers can't probe which instance ids exist.
