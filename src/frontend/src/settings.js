@@ -22,7 +22,7 @@ export const INSTANCE_DEFAULTS = {
 };
 
 // What an API token can be allowed to read, and each one's label.
-export const API_TOKEN_SCOPE_KEYS = { 'status:read': 'apiTokens.status', 'metrics:read': 'apiTokens.metrics' };
+export const API_TOKEN_SCOPE_KEYS = { 'status:read': 'apiTokens.status', 'metrics:read': 'apiTokens.metrics', management: 'apiTokens.management' };
 
 // Where notifications can be sent, in menu order.
 export const NOTIFICATION_PROVIDERS = ['ntfy', 'discord', 'slack', 'pushover', 'gotify', 'custom'];

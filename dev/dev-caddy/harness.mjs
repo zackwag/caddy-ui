@@ -275,7 +275,7 @@ function ownedEnvironment(directory, instance) {
     const state = { AUTH_PATH: 'auth.json', INSTANCES_PATH: 'instances.json', SETTINGS_PATH: 'settings.json',
         SERVER_NAMES_PATH: 'server-names.json', UPTIME_HISTORY_PATH: 'uptime-history.json',
         NOTIFICATIONS_CONFIG_PATH: 'notifications.json', ROUTE_NOTES_PATH: 'route-notes.json',
-        HISTORY_PATH: 'history', AUDIT_LOG_PATH: 'audit-log.json', MAINTENANCE_PATH: 'maintenance.json', WWW_PATH: 'www', THEMES_PATH: 'themes' };
+        HISTORY_PATH: 'history', AUDIT_LOG_PATH: 'audit-log.json', MAINTENANCE_PATH: 'maintenance.json', FEDERATION_TOKENS_PATH: 'federation-tokens.json', WWW_PATH: 'www', THEMES_PATH: 'themes' };
     return {
         NODE_ENV: 'development', CADDY_UI_UPDATE_CHECK: 'false', CADDY_UI_TRUSTED_PROXIES: '',
         CADDY_ADMIN_URL: instance.adminUrl, CADDY_CONTAINER_NAME: instance.containerName,

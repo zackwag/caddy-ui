@@ -300,6 +300,7 @@ Most backend variables have sensible defaults. Set `CADDY_UI_EXTERNAL_URL` for b
 | `AUDIT_LOG_PATH` | `/etc/caddy-ui/audit-log.json` | Administrative action log, newest 500 events |
 | `AUTH_PATH` | `/etc/caddy-ui/auth.json` | Persistent administrator credential/recovery hashes and passkey records. Keep on a writable persistent volume, separate from UI settings. |
 | `DOCKER_SOCKET` | `/var/run/docker.sock` | Path to the Docker socket for container discovery and `docker exec` operations |
+| `FEDERATION_TOKENS_PATH` | `/etc/caddy-ui/federation-tokens.json` | Sensitive tokens this instance uses to reach remote caddy/ui backends. Never sent to the browser. |
 | `HISTORY_PATH` | `/etc/caddy-ui/history` | Sensitive saved Caddyfiles, external file/JSON observations and actor metadata; see the [history guide](https://zackwag.github.io/caddy-ui/caddyfile.html#saved-versions-and-attribution) |
 | `INSTANCES_PATH` | `/etc/caddy-ui/instances.json` | Path to the multi-instance configuration file (see [Multi-Instance](https://zackwag.github.io/caddy-ui/instances.html#multi-instance)) |
 | `JWT_SECRET` | — | Legacy configuration marker required alongside the legacy username/password before enrollment. No new JWTs are issued. |

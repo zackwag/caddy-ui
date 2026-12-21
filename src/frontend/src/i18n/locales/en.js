@@ -103,6 +103,9 @@ export default {
         metricsConfigFailed: 'Could not update metrics configuration.',
         backendUrlUnknown: 'Cannot determine the backend URL. Set CADDY_UI_URL so Caddy can reach the backend.',
         noInstances: 'No Caddy instances are configured.',
+        remoteUnavailable: 'The remote caddy/ui backend could not be reached.',
+        remoteAuthFailed: 'The remote caddy/ui backend rejected the federation token.',
+        remoteRequestFailed: 'The request to the remote caddy/ui backend failed.',
         clientParseFailed: 'Could not process the server response.',
         invalidLocalState: 'The local application state is invalid.',
     },
@@ -221,11 +224,12 @@ export default {
 
     apiTokens: {
         title: 'API tokens',
-        hint: 'Read-only credentials for integrations. Choose specific Caddy instances and permissions. Tokens cannot change configuration, read logs or manage credentials.',
+        hint: 'Credentials for integrations and federation. Choose specific Caddy instances and permissions. Only management tokens can change configuration or read logs, and no token can manage credentials.',
         name: 'Token name',
         scopes: 'Permissions',
         status: 'Read status (Homepage)',
         metrics: 'Read metrics (Prometheus)',
+        management: 'Full management (federation)',
         instances: 'Allowed instances',
         noInstances: 'Add a Caddy instance before creating an API token.',
         expiry: 'Expires after',
