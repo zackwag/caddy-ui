@@ -7,7 +7,7 @@ const REMOTE = { id: 'remote', backendUrl: 'https://remote.example', remoteInsta
 const CLIENT = 'https://central.example';
 
 // A remote that issues a session for any code whose verifier matches the challenge it was sent.
-function fakeRemote() {
+function fakeRemote(now = Date.now) {
     const calls = [];
     let challenge;
     let count = 0;
@@ -17,7 +17,7 @@ function fakeRemote() {
             const { verifier, client } = JSON.parse(init.body);
             const ok = createHash('sha256').update(verifier).digest('base64url') === challenge && client === CLIENT;
             return ok
-                ? Response.json({ token: `cuf_${++count}`, instanceId: 'edge', expiresAt: new Date(Date.now() + 3_600_000).toISOString() })
+                ? Response.json({ token: `cuf_${++count}`, instanceId: 'edge', expiresAt: new Date(now() + 3_600_000).toISOString() })
                 : Response.json({ code: 'FEDERATION_CODE_INVALID' }, { status: 400 });
         }
         return Response.json({ ok: true });
@@ -98,10 +98,12 @@ describe('remote sessions', () => {
 
     it('drops a session once it expires, without asking the remote', async () => {
         let clock = Date.now();
-        const remote = fakeRemote();
+        const remote = fakeRemote(() => clock);
         const store = createRemoteSessions({ fetch: remote.fetch, now: () => clock });
         await signIn(store, remote);
-        clock += 3_600_000;
+        clock += 3_600_000 - 1;
+        expect(store.token('browser-1', REMOTE)).toBe('cuf_1');
+        clock += 1;
         expect(store.token('browser-1', REMOTE)).toBeNull();
     });
 
