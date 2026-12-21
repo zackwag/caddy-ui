@@ -49,7 +49,7 @@ router.get('/servers', async (req, res) => {
 
 // POST /api/instances
 router.post('/', async (req, res) => {
-    const { name, adminUrl, configPath, logPath, dataPath, containerName, serverName, envPath } = req.body;
+    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath } = req.body;
     if (!name || typeof name !== 'string') {
         throw new AppError('VALIDATION_FAILED', { context: { field: 'name' } });
     }
@@ -62,6 +62,7 @@ router.post('/', async (req, res) => {
             adminUrl,
             configPath: configPath || undefined,
             logPath: logPath || undefined,
+            logSource: logSource || undefined,
             dataPath: dataPath || undefined,
             containerName,
             serverName,
@@ -76,9 +77,9 @@ router.post('/', async (req, res) => {
 // PUT /api/instances/:id
 router.put('/:id', async (req, res) => {
     const { id } = req.params;
-    const { name, adminUrl, configPath, logPath, dataPath, containerName, serverName, envPath } = req.body;
+    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath } = req.body;
     const raw = Object.fromEntries(
-        Object.entries({ name, adminUrl, configPath, logPath, dataPath, containerName, serverName, envPath })
+        Object.entries({ name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath })
             .filter(([, v]) => v !== undefined)
     );
     let instance;

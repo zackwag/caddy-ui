@@ -10,7 +10,7 @@ import { apiFetch, instanceUrl } from "../utils/api.js";
 import { downloadText } from "../utils/download.js";
 import { LEVEL_CLASSES, lineLevel, readLogResponse, resolveLogSource, SOURCES } from "../utils/logSource.js";
 
-export default function Logs({ toast, noInstances }) {
+export default function Logs({ toast, noInstances, containerLogs }) {
     const { t } = useTranslation();
     const location = useLocation();
     const [lines, setLines] = useState([]);
@@ -32,6 +32,9 @@ export default function Logs({ toast, noInstances }) {
     // eslint-disable-next-line i18next/no-literal-string -- URL query parameter, not translatable UI text
     useEffect(() => { setLogSearch(new URLSearchParams(location.search).get("search") || ""); }, [location.search]);
     const [levelFilter, setLevelFilter] = useState("all");
+    const [hideOwn, setHideOwn] = useState(true);
+    // eslint-disable-next-line i18next/no-literal-string -- URL query string, not translatable UI text
+    const query = source === "caddy" && hideOwn ? "?excludeOwn=true" : "";
     const [refreshing, setRefreshing] = useState(false);
     const bottomRef = useRef(null);
     const esRef = useRef(null);
@@ -45,7 +48,7 @@ export default function Logs({ toast, noInstances }) {
         const { signal } = loadRef.current;
         setRefreshing(true);
         try {
-            const lines = await toast.track('logs.load.' + source, apiFetch(SOURCES[source].path, { signal }).then(data => readLogResponse(data, source)), { signal });
+            const lines = await toast.track('logs.load.' + source, apiFetch(SOURCES[source].path + query, { signal }).then(data => readLogResponse(data, source)), { signal });
             setLoadError(null);
             setLines(lines);
         } catch (error) {
@@ -53,7 +56,7 @@ export default function Logs({ toast, noInstances }) {
         } finally {
             setRefreshing(false);
         }
-    }, [source, toast]);
+    }, [source, query, toast]);
 
     useEffect(() => {
         setLines([]);
@@ -67,7 +70,10 @@ export default function Logs({ toast, noInstances }) {
         };
     }, [loadLines]);
 
-    const needsConfig = source === "caddy" && !logConfig;
+    // The configuration card writes logs to a file, which would take them out
+    // of the container output this instance reads.
+    const showConfig = source === "caddy" && !containerLogs;
+    const needsConfig = showConfig && !logConfig;
     useEffect(() => {
         if (!needsConfig) {
             return;
@@ -91,7 +97,7 @@ export default function Logs({ toast, noInstances }) {
 
     const toggleLive = () => {
         if (live) { esRef.current?.close(); esRef.current = null; setLive(false); return; }
-        const es = new EventSource(instanceUrl(`${SOURCES[source].path}/stream`));
+        const es = new EventSource(instanceUrl(`${SOURCES[source].path}/stream${query}`));
         const stream = toast.incident('logs.stream.' + source);
         const load = toast.incident('logs.load.' + source);
         const failStream = error => {
@@ -179,7 +185,7 @@ export default function Logs({ toast, noInstances }) {
                 <button className={`btn ${source === "app" ? "btn-primary" : "btn-ghost"}`} onClick={() => setSource("app")}>caddy/ui</button>
             </div>
 
-            {source === "caddy" && (
+            {showConfig && (
             <ConfigCard title={t("logs.configuration")} enabled={logConfig?.enabled} open={configOpen} onToggle={() => setConfigOpen(o => !o)}>
                 {!logConfig && (
                     configError ? <div className="card-body" role="alert">{localizeError(configError, t)}</div>
@@ -241,6 +247,12 @@ export default function Logs({ toast, noInstances }) {
                     {levelBtn("error", "ERROR")}
                     {levelBtn("warn", "WARN")}
                     {levelBtn("info", "INFO")}
+                    {source === "caddy" && (
+                        <button className={`btn btn-ghost btn--icon log-filter-btn ${hideOwn ? "is-active" : ""}`} style={{ fontSize: 10 }}
+                            aria-pressed={hideOwn} title={t("logs.hideOwnHint")} onClick={() => setHideOwn(h => !h)}>
+                            {t("logs.hideOwn")}
+                        </button>
+                    )}
                     <span className="log-line-count log-line-count--mobile">{lineCountText}</span>
                 </div>
                 <div className="btn-row">

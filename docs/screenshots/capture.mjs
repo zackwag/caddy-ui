@@ -114,7 +114,7 @@ export function captureScreenshots({ output = resolve(import.meta.dirname, 'capt
         // TLS (shares /tls from routes above).
 
         // Logs.
-        requests.push(await successful('/logs'));
+        requests.push(await successful('/logs?excludeOwn=true'));
         requests.push(await successful('/logs/config'));
 
         // Metrics.

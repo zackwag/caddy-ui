@@ -193,7 +193,7 @@ test('Caddy logs distinguish failed reads from empty files and recover after ref
 
 test('Caddy logs surface legacy HTTP 200 read errors without exposing raw server details', options, async t => {
     const { page, go } = await scenario(t);
-    const endpoint = '**/api/logs';
+    const endpoint = /\/api\/logs(\?|$)/;
     await page.route(endpoint, route => route.fulfill({ status: 200, contentType: 'application/json',
         body: JSON.stringify({ lines: [], error: 'private legacy container failure' }),
     }));
@@ -207,6 +207,40 @@ test('Caddy logs surface legacy HTTP 200 read errors without exposing raw server
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await page.locator('.log-line').first().waitFor();
     assert.equal(await alert.count(), 0);
+});
+
+test('an instance can read container output instead of a log file', options, async t => {
+    const { page, stack, go } = await scenario(t);
+    await go('/instances');
+    await page.getByRole('button', { name: en.instances.edit, exact: true }).click();
+    const modal = page.locator('.modal');
+    const logPath = modal.locator(`input[value="${stack.instances.get('alpha').instance.logPath}"]`);
+    await logPath.waitFor();
+    await modal.getByLabel(en.instances.logSource).selectOption('container');
+    assert.equal(await logPath.count(), 0, 'Container output has no log path');
+    await modal.getByRole('button', { name: en.common.save, exact: true }).click();
+    await page.locator('.instance-details-grid').getByText(en.instances.logSourceContainer).waitFor();
+
+    await page.locator('.nav-item').filter({ hasText: en.sidebar.nav.logs }).click();
+    await page.locator('.log-line').filter({ hasText: 'serving initial configuration' }).first().waitFor();
+    const ownRequest = '"User-Agent":["caddy-ui"]';
+    assert.equal(await page.locator('.log-line').filter({ hasText: ownRequest }).count(), 0, "caddy/ui's own requests are hidden by default");
+    await page.getByRole('button', { name: en.logs.hideOwn, exact: true }).click();
+    await page.locator('.log-line').filter({ hasText: ownRequest }).first().waitFor();
+    assert.equal(await page.locator('.card-header--clickable').filter({ hasText: en.logs.configuration }).count(), 0,
+        'Saving a log file configuration would take the logs out of the container output');
+
+    await page.getByRole('button', { name: 'Live', exact: true }).click();
+    const marker = 'container-live-' + Date.now();
+    await page.locator('.search-input').fill(marker);
+    const { adminUrl } = stack.instances.get('alpha').instance;
+    const delivered = page.locator('.log-line').filter({ hasText: marker }).first().waitFor().then(() => true);
+    // Caddy logs each admin request to stderr. Repeat it until the stream has connected.
+    for (let streaming = false; !streaming;) {
+        await fetch(adminUrl + '/config/?case=' + marker);
+        streaming = await Promise.race([delivered, new Promise(resolve => setTimeout(resolve, 100, false))]);
+    }
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
 });
 
 test('Caddy live logs report refused streams and keep loaded lines', options, async t => {

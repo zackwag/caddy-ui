@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const instance = id => ({
     id, name: id, adminUrl: `http://${id}:2019`, configPath: '/etc/caddy/Caddyfile',
-    logPath: '/var/log/caddy/access.log', dataPath: '/data/caddy', containerName: '', serverName: 'srv0', envPath: '',
+    logPath: '/var/log/caddy/access.log', logSource: 'file', dataPath: '/data/caddy', containerName: '', serverName: 'srv0', envPath: '',
 });
 
 let directory, file, instances;
@@ -149,7 +149,7 @@ describe('stored instances', () => {
         const { instances: [loaded] } = await reload([{ id: 'alpha', adminUrl: 'http://Caddy:2019/', configPath: '/etc/caddy/../caddy/Caddyfile' }]);
         expect(loaded).toEqual({
             id: 'alpha', name: 'alpha', adminUrl: 'http://caddy:2019', configPath: '/etc/caddy/Caddyfile',
-            logPath: '/var/log/caddy/access.log', dataPath: '/data/caddy', containerName: 'caddy', serverName: 'srv0', envPath: '',
+            logPath: '/var/log/caddy/access.log', logSource: 'file', dataPath: '/data/caddy', containerName: 'caddy', serverName: 'srv0', envPath: '',
         });
         expect(instances.getInstance('alpha')).toBe(loaded);
     });
@@ -163,6 +163,13 @@ describe('stored instances', () => {
         const { containerName: omitted, ...added } = instance('gamma');
         expect(omitted).toBe('');
         expect((await instances.addInstance(added)).containerName).toBe('caddy');
+    });
+
+    it('reads container output only for an instance with a container', async () => {
+        await reload([{ ...instance('alpha'), containerName: 'caddy', logSource: 'container' }, { ...instance('beta'), logSource: 'container' }]);
+        expect(instances.getInstance('alpha').logSource).toBe('container');
+        expect(instances.getInstance('beta').logSource).toBe('file');
+        expect((await instances.updateInstance('alpha', { containerName: '' })).logSource).toBe('file');
     });
 
     it.each([
@@ -202,6 +209,7 @@ describe('stored instances', () => {
         ['serverName', 'srv 0'],
         ['adminUrl', 'file:///etc/passwd'],
         ['logPath', '/root/access.log'],
+        ['logSource', 'syslog'],
         ['envPath', '/root/.env'],
     ])('rejects an added or updated %s that is not safe', async (field, value) => {
         await expect(instances.addInstance({ ...instance('gamma'), [field]: value }))

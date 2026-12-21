@@ -50,7 +50,7 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
             metrics.requests.push(await successful(path));
         }
         assert.equal(metrics.requests[0].response.body.ok, true);
-        const logs = { id: 'logs-default', requests: [await successful('/logs'), await successful('/logs/config')] };
+        const logs = { id: 'logs-default', requests: [await successful('/logs?excludeOwn=true'), await successful('/logs/config')] };
         assert(logs.requests[0].response.body.lines.length >= 2, 'Seeded access logs were not captured');
         assert.equal(logs.requests[1].response.body.enabled, false);
         const logAddresses = [...new Set(logs.requests[0].response.body.lines.map(line => JSON.parse(line).request?.remote_ip).filter(Boolean))];

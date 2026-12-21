@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import logger from './logger.js';
+import { ADMIN_USER_AGENT } from './ownRequests.js';
 
-// Caddy's admin API checks the Origin of every request
-const ORIGIN = { 'Origin': 'http://0.0.0.0:2019' };
-const HEADERS = { 'Content-Type': 'application/json', ...ORIGIN };
+// Caddy's admin API checks the Origin of every request. The User-Agent lets
+// the Logs view hide caddy/ui's own requests.
+const IDENTITY = { 'Origin': 'http://0.0.0.0:2019', 'User-Agent': ADMIN_USER_AGENT };
+const HEADERS = { 'Content-Type': 'application/json', ...IDENTITY };
 
 let timeoutMs = 10000;
 // How long a write that already timed out may keep running before caddy-ui
@@ -254,7 +256,7 @@ export async function caddyAdapt(caddyfileContent, adminUrl) {
         // Adapting doesn't change the running config, so it's retried like a read
         fetchIdempotent(`${adminUrl}/adapt?adapter=caddyfile`, {
             method: 'POST',
-            headers: { 'Content-Type': 'text/caddyfile', ...ORIGIN },
+            headers: { 'Content-Type': 'text/caddyfile', ...IDENTITY },
             body: caddyfileContent,
             signal: AbortSignal.timeout(timeoutMs),
         }),
@@ -276,7 +278,7 @@ export async function caddyLoad(caddyfileContent, adminUrl) {
     try {
         const res = await configWrite(adminUrl, 'POST /load', url, {
             method: 'POST',
-            headers: { 'Content-Type': 'text/caddyfile', ...ORIGIN },
+            headers: { 'Content-Type': 'text/caddyfile', ...IDENTITY },
             body: caddyfileContent,
         });
 

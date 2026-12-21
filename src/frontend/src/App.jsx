@@ -251,6 +251,9 @@ export default function App() {
         refreshInstanceStatus();
     }, [fetchStatus, loadInstances, refreshInstanceStatus, toast]);
 
+    // Like the backend, an omitted or default selection falls back to the first instance.
+    const selectedInstance = instances?.find(instance => instance.id === instanceKey) || instances?.[0];
+
     const switchInstance = (id) => {
         setInstanceId(id);
         setInstanceKey(id);
@@ -326,7 +329,7 @@ export default function App() {
                                 <Route path="/caddyfile" element={<CaddyFile toast={toast} theme={theme} confirm={confirm} editorVim={settings.editorVim} onEditorVimChange={editorVim => updateSettings({ editorVim })} />} />
                                 <Route path="/routes" element={<RoutesPage toast={toast} confirm={confirm} theme={theme} routeColumns={settings.routeColumns} onRouteColumnsChange={routeColumns => updateSettings({ routeColumns })} routeChecks={settings.routeChecks} routeCheckExcludes={settings.routeCheckExcludes} editorVim={settings.editorVim} />} />
                                 <Route path="/tls" element={<TLS toast={toast} confirm={confirm} />} />
-                                <Route path="/logs" element={<Logs toast={toast} noInstances={noInstances} />} />
+                                <Route path="/logs" element={<Logs toast={toast} noInstances={noInstances} containerLogs={selectedInstance?.logSource === "container"} />} />
                                 <Route path="/metrics" element={<Metrics toast={toast} publicMetrics={authState.publicMetrics} routeChecks={settings.routeChecks} onRouteChecksChange={routeChecks => updateSettings({ routeChecks })} routeCheckExcludes={settings.routeCheckExcludes} onRouteCheckExcludesChange={routeCheckExcludes => updateSettings({ routeCheckExcludes })} />} />
                                 <Route path="/notifications" element={<Notifications toast={toast} />} />
                                 <Route path="/instances" element={<Instances toast={toast} confirm={confirm} onInstancesChange={refreshInstances} instanceStatus={instanceStatus} />} />

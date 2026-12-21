@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = {
 export const INSTANCE_DEFAULTS = {
     configPath: '/etc/caddy/Caddyfile',
     logPath: '/var/log/caddy/access.log',
+    logSource: 'file',
     dataPath: '/data/caddy',
     serverName: 'srv0',
 };

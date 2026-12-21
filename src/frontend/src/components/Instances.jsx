@@ -123,7 +123,7 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
 
     const addDiscovered = (container) => {
         const { containerName, adminUrl, configPath, logPath, dataPath, serverName } = container;
-        openForm("new", { name: containerName.charAt(0).toUpperCase() + containerName.slice(1), adminUrl, configPath, logPath, dataPath, containerName, serverName });
+        openForm("new", { ...EMPTY_FORM, name: containerName.charAt(0).toUpperCase() + containerName.slice(1), adminUrl, configPath, logPath, dataPath, containerName, serverName });
     };
 
     const openAdd = () => openForm("new", EMPTY_FORM);
@@ -253,8 +253,8 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                                 </div>
                             </div>
                             <div>
-                                <span className="field-label">{t("instances.logPath")}</span>
-                                <div className="data-val mono">{inst.logPath}</div>
+                                <span className="field-label">{t(inst.logSource === "container" ? "instances.logSource" : "instances.logPath")}</span>
+                                <div className="data-val mono">{inst.logSource === "container" ? t("instances.logSourceContainer") : inst.logPath}</div>
                             </div>
                             <div>
                                 <span className="field-label">{t("instances.dataPath")}</span>
@@ -352,14 +352,28 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                         />
                     </div>
 
-                    <div className="field">
-                        <label>{t("instances.logPath")}</label>
-                        <input
-                            value={form.logPath}
-                            onChange={e => update({ logPath: e.target.value })}
-                            placeholder={EMPTY_FORM.logPath}
-                        />
-                    </div>
+                    {/* Local mode has no container output, so it always reads the log file */}
+                    {form.containerName && (
+                        <div className="field">
+                            <label htmlFor="instance-log-source">{t("instances.logSource")}</label>
+                            <Select id="instance-log-source" value={form.logSource} onChange={e => update({ logSource: e.target.value })}>
+                                <option value="file">{t("instances.logSourceFile")}</option>
+                                <option value="container">{t("instances.logSourceContainer")}</option>
+                            </Select>
+                            <div className="hint" style={{ marginTop: 4 }}>{t("instances.logSourceHint")}</div>
+                        </div>
+                    )}
+
+                    {(!form.containerName || form.logSource === "file") && (
+                        <div className="field">
+                            <label>{t("instances.logPath")}</label>
+                            <input
+                                value={form.logPath}
+                                onChange={e => update({ logPath: e.target.value })}
+                                placeholder={EMPTY_FORM.logPath}
+                            />
+                        </div>
+                    )}
 
                     <div className="field">
                         <label>{t("instances.dataPath")}</label>
