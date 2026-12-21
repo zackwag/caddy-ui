@@ -1,18 +1,13 @@
 import { Router } from 'express';
 import { AppError } from '../AppError.js';
 import { audited } from '../auditLog.js';
-import { getAllServerNames, getServerNames, removeServerName, setServerName } from '../serverNames.js';
+import { getServerNames, removeServerName, setServerName } from '../serverNames.js';
 
 const router = Router();
 
 // GET /api/server-names -- labels for the selected instance
 router.get('/', (req, res) => {
     res.json(getServerNames(req.instance.id));
-});
-
-// GET /api/server-names/all -- labels for every instance, keyed by instance ID
-router.get('/all', (req, res) => {
-    res.json(getAllServerNames());
 });
 
 router.put('/:id', async (req, res) => {
