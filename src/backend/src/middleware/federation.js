@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 import { isRemoteInstance } from '../instances.js';
 import { getFederationToken } from '../federationTokens.js';
-import { federationFetch } from '../federationTransport.js';
+import { FEDERATION_HEADER, federationFetch } from '../federationTransport.js';
 import { AppError } from '../AppError.js';
 
 // Headers that should not be forwarded from the remote response.
@@ -77,6 +77,10 @@ async function proxyToRemote(req, res, token) {
 export function federationMiddleware(req, res, next) {
     if (!isRemoteInstance(req.instance)) {
         return next();
+    }
+    // A remote instance must be local on its own backend: forwarding twice could loop.
+    if (req.get(FEDERATION_HEADER)) {
+        return next(new AppError('REMOTE_LOOP', { message: 'A federated request cannot be forwarded again' }));
     }
     const token = getFederationToken(req.instance.id);
     if (!token) {

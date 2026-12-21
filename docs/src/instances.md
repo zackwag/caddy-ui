@@ -129,6 +129,24 @@ Two instances can use the same hostname without sharing any of these.
 
 Route notes saved before notes were per instance are copied to every instance that serves the note's domain, so each instance keeps showing what it showed before. After that, each copy is edited separately. Notes for a domain no instance serves are removed by the usual startup cleanup. When an instance is removed, its notes are kept aside rather than handed to a new instance that reuses its id. An instance that serves the same domains can pick them up.
 
+## Remote instances
+
+A remote instance is a Caddy managed by another caddy/ui backend, on another host. This caddy/ui forwards that instance's requests to the remote backend, which reads and writes its Caddy's files as it would for its own UI.
+
+To add one, create an API token with the `management` scope on the remote caddy/ui, limited to the instance you want to share. Then choose **Add Instance** here and enter the remote's backend URL, the instance's id on the remote (blank means its `default` instance) and the token. The token stays on this backend and is never sent to the browser.
+
+**Works through this caddy/ui.** Everything listed under per instance above: the Caddyfile and its history, routes, TLS certificates, access logs (including the live view), metrics, uptime history, server labels, maintenance mode and route notes. All of it is stored on the remote.
+
+**Stays with the remote caddy/ui.** Change these there:
+
+- Monitoring and uptime recording. This backend doesn't probe a remote's Caddy; the remote backend does.
+- Notifications about the remote's Caddy, routes and certificates.
+- The remote's instance settings, such as paths, container name and log source.
+- The remote's audit log. Changes made from here are recorded there, under the token's name.
+- The remote's own caddy/ui logs. The caddy/ui tab here shows this backend's.
+
+`CADDY_UI_PUBLIC_METRICS` covers this backend's own instances only: a remote's metrics still need a session or a token for it. A remote instance must be local on its own backend. caddy/ui refuses a backend URL that leads back to itself, and a request it has already forwarded can't be forwarded again.
+
 ## Manual configuration
 
 Instances can also be configured via the REST API (`POST /api/instances`) or by placing an `instances.json` file at `/etc/caddy-ui/instances.json`:

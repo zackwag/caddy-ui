@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -76,6 +77,11 @@ test('a central caddy/ui manages a remote instance with a management token', { t
     assert.equal((await bearer('/auth/tokens')).status, 401);
 
     const backendUrl = remote.url.replace('127.0.0.1', privateAddress());
+    const self = await central.api('/instances', { method: 'POST', body: {
+        name: 'Itself', backendUrl: central.url.replace('127.0.0.1', privateAddress()), remoteInstanceId: 'default', federationToken: token,
+    } });
+    assert.equal(self.status, 508, 'A backend URL that leads back to this backend is refused');
+    assert.equal(self.data.code, 'REMOTE_LOOP');
     const enrolled = await central.api('/instances', { method: 'POST', body: {
         name: 'Remote', backendUrl, remoteInstanceId: 'default', federationToken: token,
     } });
@@ -86,6 +92,27 @@ test('a central caddy/ui manages a remote instance with a management token', { t
     const tokensPath = join(central.directory, 'backend', 'federation-tokens.json');
     assert.ok((await readFile(tokensPath, 'utf8')).includes(token), 'The central backend stores the token');
     assert.deepEqual((await central.api('/instances/status')).data.find(status => status.id === id), { id, online: true, remote: true });
+
+    // A remote that accepts connections but never answers can't hold up everyone's status.
+    const sockets = new Set();
+    const silent = createServer(socket => sockets.add(socket));
+    await new Promise(resolve => silent.listen(0, '0.0.0.0', resolve));
+    t.after(() => new Promise(resolve => {
+        silent.close(resolve);
+        for (const socket of sockets) {
+            socket.destroy();
+        }
+    }));
+    const hung = await central.api('/instances', { method: 'POST', body: {
+        name: 'Silent', backendUrl: `http://${privateAddress()}:${silent.address().port}`, federationToken: token,
+    } });
+    assert.equal(hung.status, 201, JSON.stringify(hung.data));
+    const started = Date.now();
+    const statuses = (await central.api('/instances/status')).data;
+    assert.ok(Date.now() - started < 5000, `Status took ${Date.now() - started}ms`);
+    assert.deepEqual(statuses.find(status => status.id === hung.data.id), { id: hung.data.id, online: false, remote: true });
+    assert.equal(statuses.find(status => status.id === 'default').online, true);
+    assert.equal((await central.api('/instances/' + hung.data.id, { method: 'DELETE' })).status, 200);
 
     // Reads and writes reach the remote's Caddy, not the central one.
     const file = (await remote.api('/caddyfile')).data;

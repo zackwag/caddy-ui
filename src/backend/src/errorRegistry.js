@@ -65,6 +65,7 @@ export const ERROR_REGISTRY = Object.freeze({
     REMOTE_UNAVAILABLE: { status: 502, level: 'error' },
     REMOTE_AUTH_FAILED: { status: 502, level: 'warn' },
     REMOTE_REQUEST_FAILED: { status: 502, level: 'error' },
+    REMOTE_LOOP: { status: 508, level: 'warn' },
     NO_INSTANCES: { status: 503, level: 'warn' },
 });
 

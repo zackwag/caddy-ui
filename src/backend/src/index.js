@@ -44,7 +44,9 @@ import { forgetConfigDrift, onExternalConfigurationChange, startConfigDriftMonit
 import { createProxyTrust } from './trustedProxies.js';
 import { getAvailableFonts, getEnabledLanguages } from './languages.js';
 import { loadFederationTokens, removeFederationToken } from './federationTokens.js';
+import { AppError } from './AppError.js';
 import { federationMiddleware } from './middleware/federation.js';
+import { BACKEND_ID, FEDERATION_HEADER } from './federationTransport.js';
 
 // Read once here and passed to what depends on them
 const externalUrl = process.env.CADDY_UI_EXTERNAL_URL;
@@ -109,6 +111,8 @@ for (const name of misnamedExternalUrlVariables(process.env)) {
     logger.warn(`${name} is set but ignored. Rename it to CADDY_UI_EXTERNAL_URL; until then, browser sign-in over plain HTTP is rejected.`);
 }
 app.use('/api', createCrossSiteMiddleware(externalUrl));
+// A federated request from this backend to itself would proxy forever.
+app.use('/api', (req, res, next) => next(req.get(FEDERATION_HEADER) === BACKEND_ID ? new AppError('REMOTE_LOOP') : undefined));
 app.use('/api', createApiTokenMiddleware(authentication));
 app.use('/api', createCsrfMiddleware(authentication.sessions));
 

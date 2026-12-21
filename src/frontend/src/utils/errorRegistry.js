@@ -67,6 +67,7 @@ export const ERROR_MESSAGES = Object.freeze({
     REMOTE_UNAVAILABLE: 'errors.remoteUnavailable',
     REMOTE_AUTH_FAILED: 'errors.remoteAuthFailed',
     REMOTE_REQUEST_FAILED: 'errors.remoteRequestFailed',
+    REMOTE_LOOP: 'errors.remoteLoop',
     NO_INSTANCES: 'errors.noInstances',
     PASSWORD_MISMATCH: 'login.passwordMismatch',
     CLIENT_PARSE_FAILED: 'errors.clientParseFailed',

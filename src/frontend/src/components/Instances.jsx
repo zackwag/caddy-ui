@@ -250,6 +250,7 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                                             <div className="data-val mono">{inst.remoteInstanceId}</div>
                                         </div>
                                     )}
+                                    <div className="hint" style={{ gridColumn: "1 / -1" }}>{t("instances.remoteHint")}</div>
                                 </>
                             ) : (
                                 <>

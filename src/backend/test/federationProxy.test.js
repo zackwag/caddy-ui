@@ -12,6 +12,7 @@ vi.mock('../src/federationTransport.js', async (importOriginal) => {
 });
 
 const { federationMiddleware } = await import('../src/middleware/federation.js');
+const { BACKEND_ID, FEDERATION_HEADER } = await import('../src/federationTransport.js');
 
 const instancesDir = await vi.hoisted(async () => {
     const { mkdtemp } = await import('node:fs/promises');
@@ -94,6 +95,18 @@ describe('federationMiddleware', () => {
         expect(data.remote).toBe(true);
         expect(data.auth).toBe('Bearer ' + TOKEN);
         expect(data.instanceId).toBe('prod');
+    });
+
+    it('marks forwarded requests and refuses to forward one again', async () => {
+        const remote = await startRemote(app => {
+            app.get('/api/status', (req, res) => res.json({ via: req.get(FEDERATION_HEADER) }));
+        });
+        await setFederationToken('remote-chain', TOKEN);
+        const central = await startCentral({ id: 'remote-chain', backendUrl: remote.url, remoteInstanceId: 'default' });
+        expect((await (await fetch(central.url + '/api/status')).json()).via).toBe(BACKEND_ID);
+        const forwarded = await fetch(central.url + '/api/status', { headers: { [FEDERATION_HEADER]: 'another-backend' } });
+        expect(forwarded.status).toBe(508);
+        expect((await forwarded.json()).code).toBe('REMOTE_LOOP');
     });
 
     it('proxies the same path and query when mounted on a route', async () => {

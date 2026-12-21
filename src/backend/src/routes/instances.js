@@ -10,6 +10,24 @@ import { validateUrl } from '../validation.js';
 
 const router = Router();
 
+// The sidebar polls every instance's status together: one slow remote mustn't hold up the rest.
+const REMOTE_STATUS_TIMEOUT_MS = 3000;
+
+// Refuses a backend URL that leads back to this backend. A remote that can't
+// be reached is still accepted: it may be offline while it's being enrolled.
+async function checkRemoteDestination(backendUrl) {
+    await resolveBackendDestination(backendUrl);
+    let response;
+    try {
+        response = await federationFetch(backendUrl, '/version', { signal: AbortSignal.timeout(REMOTE_STATUS_TIMEOUT_MS) });
+    } catch {
+        return;
+    }
+    if (response.status === 508) {
+        throw new AppError('REMOTE_LOOP', { context: { field: 'backendUrl' } });
+    }
+}
+
 // GET /api/instances
 router.get('/', (req, res) => {
     res.json(getInstances());
@@ -28,7 +46,7 @@ router.get('/status', async (req, res) => {
                 // An authenticated read of the remote's Caddy, so a revoked token or a
                 // stopped Caddy shows offline rather than just a reachable backend.
                 try {
-                    const response = await federationFetch(instance.backendUrl, '/status', { token, remoteInstanceId: instance.remoteInstanceId || undefined });
+                    const response = await federationFetch(instance.backendUrl, '/status', { token, remoteInstanceId: instance.remoteInstanceId || undefined, signal: AbortSignal.timeout(REMOTE_STATUS_TIMEOUT_MS) });
                     online = response.ok && (await response.json()).online === true;
                 } catch {
                     online = false;
@@ -76,9 +94,8 @@ router.post('/', async (req, res) => {
     if (!name || typeof name !== 'string') {
         throw new AppError('VALIDATION_FAILED', { context: { field: 'name' } });
     }
-    // Validate remote backend URL is reachable and not a blocked address
     if (backendUrl) {
-        await resolveBackendDestination(backendUrl);
+        await checkRemoteDestination(backendUrl);
     }
     const id = generateId(name);
     let instance;
@@ -110,6 +127,9 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
     const { id } = req.params;
     const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId, federationToken } = req.body;
+    if (backendUrl) {
+        await checkRemoteDestination(backendUrl);
+    }
     const raw = Object.fromEntries(
         Object.entries({ name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId })
             .filter(([, v]) => v !== undefined)

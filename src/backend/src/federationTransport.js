@@ -1,9 +1,15 @@
+import { randomBytes } from 'crypto';
 import { isIP } from 'net';
 import { promises as dns } from 'dns';
 import { AppError } from './AppError.js';
 import { isBlockedAddress } from './webhookTransport.js';
 
 const TIMEOUT_MS = 10_000;
+
+// Marks this backend's outbound federation requests, so a backend can refuse
+// one that comes back to it (a loop) or arrives already federated (a chain).
+export const FEDERATION_HEADER = 'X-Caddy-UI-Federation';
+export const BACKEND_ID = randomBytes(16).toString('hex');
 
 export async function resolveBackendDestination(rawUrl) {
     let url;
@@ -51,8 +57,9 @@ export async function federationFetch(backendUrl, path, { method = 'GET', header
     }
     const url = `${backendUrl.replace(/\/+$/, '')}/api${path}`;
     const fetchHeaders = {
-        Authorization: `Bearer ${token}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
+        [FEDERATION_HEADER]: BACKEND_ID,
     };
     if (remoteInstanceId) {
         fetchHeaders['X-Instance-Id'] = remoteInstanceId;
