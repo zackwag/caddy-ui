@@ -88,6 +88,7 @@ export default function Sidebar({ currentPath, status, onRefreshStatus, onLogout
                                     >
                                         <StatusDot online={instanceStatus[inst.id]} />
                                         <span className="instance-name">{inst.name}</span>
+                                        {inst.backendUrl && <span className="badge badge-blue" style={{ fontSize: 10, padding: "1px 5px" }}>{t("instances.remote")}</span>}
                                     </div>
                                 ))}
                             </div>
