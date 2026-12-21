@@ -57,6 +57,12 @@ async function proxyToRemote(req, res, token) {
     // Pipe the body — works for both JSON and SSE streams.
     if (response.body) {
         const nodeStream = Readable.fromWeb(response.body);
+        // Prevent uncaught error crash when the remote disconnects abnormally
+        nodeStream.on('error', () => {
+            if (!res.destroyed) {
+                res.destroy();
+            }
+        });
         nodeStream.pipe(res);
         // Clean up if the client disconnects
         req.on('close', () => {

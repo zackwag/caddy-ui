@@ -62,7 +62,9 @@ function normalizeInstance(instance) {
     return {
         id: instance.id,
         name: typeof instance.name === 'string' && instance.name ? instance.name : instance.id,
-        adminUrl: checked('adminUrl', validateUrl),
+        // Remote instances use backendUrl as the admin URL placeholder since
+        // the proxy handles all communication with Caddy through the remote backend.
+        adminUrl: checked(instance.backendUrl ? 'backendUrl' : 'adminUrl', validateUrl),
         configPath: checked('configPath', value => validatePath(value ?? INSTANCE_DEFAULTS.configPath)),
         logPath: checked('logPath', value => validatePath(value ?? INSTANCE_DEFAULTS.logPath)),
         logSource: containerName ? logSource : 'file',

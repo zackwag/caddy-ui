@@ -1,7 +1,17 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rm, writeFile } from 'node:fs/promises';
-import { federationMiddleware } from '../src/middleware/federation.js';
 import { serve } from './fixtures/server.mjs';
+
+// Skip SSRF checks — test servers bind to 127.0.0.1 which is blocked in production.
+vi.mock('../src/federationTransport.js', async (importOriginal) => {
+    const original = await importOriginal();
+    return {
+        ...original,
+        federationFetch: (url, path, opts) => original.federationFetch(url, path, { ...opts, _skipSsrfCheck: true }),
+    };
+});
+
+const { federationMiddleware } = await import('../src/middleware/federation.js');
 
 const instancesDir = await vi.hoisted(async () => {
     const { mkdtemp } = await import('node:fs/promises');

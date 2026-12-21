@@ -43,7 +43,12 @@ export async function resolveBackendDestination(rawUrl) {
     return { url: url.href.replace(/\/+$/, ''), address: records[0].address, family: records[0].family };
 }
 
-export async function federationFetch(backendUrl, path, { method = 'GET', headers = {}, body, token, remoteInstanceId, signal } = {}) {
+export async function federationFetch(backendUrl, path, { method = 'GET', headers = {}, body, token, remoteInstanceId, signal, _skipSsrfCheck } = {}) {
+    // SSRF check on every request (guards against DNS rebinding since enrollment).
+    // _skipSsrfCheck is for tests only — production callers never pass it.
+    if (!_skipSsrfCheck) {
+        await resolveBackendDestination(backendUrl);
+    }
     const url = `${backendUrl.replace(/\/+$/, '')}/api${path}`;
     const fetchHeaders = {
         Authorization: `Bearer ${token}`,

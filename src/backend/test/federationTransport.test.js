@@ -41,7 +41,7 @@ describe('federationFetch', () => {
                 res.json({ auth: req.headers.authorization, ok: true });
             });
         });
-        const result = await federationFetch(remote.url, '/status', { token: 'cui_test' });
+        const result = await federationFetch(remote.url, '/status', { token: 'cui_test', _skipSsrfCheck: true });
         expect(result.status).toBe(200);
         const data = await result.json();
         expect(data.auth).toBe('Bearer cui_test');
@@ -54,7 +54,7 @@ describe('federationFetch', () => {
                 res.json({ filter: req.query.filter });
             });
         });
-        const result = await federationFetch(remote.url, '/routes?filter=srv0', { token: 'cui_test' });
+        const result = await federationFetch(remote.url, '/routes?filter=srv0', { token: 'cui_test', _skipSsrfCheck: true });
         expect((await result.json()).filter).toBe('srv0');
     });
 
@@ -69,6 +69,7 @@ describe('federationFetch', () => {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ content: 'test' }),
+            _skipSsrfCheck: true,
         });
         expect((await result.json()).received).toEqual({ content: 'test' });
     });
@@ -82,13 +83,14 @@ describe('federationFetch', () => {
         const result = await federationFetch(remote.url, '/status', {
             token: 'cui_test',
             remoteInstanceId: 'prod-caddy',
+            _skipSsrfCheck: true,
         });
         expect((await result.json()).instanceId).toBe('prod-caddy');
     });
 
     it('throws REMOTE_UNAVAILABLE on connection failure', async () => {
         try {
-            await federationFetch('http://127.0.0.1:1', '/status', { token: 'x' });
+            await federationFetch('http://127.0.0.1:1', '/status', { token: 'x', _skipSsrfCheck: true });
             expect.unreachable('should have thrown');
         } catch (err) {
             expect(err.code).toBe('REMOTE_UNAVAILABLE');
@@ -100,7 +102,7 @@ describe('federationFetch', () => {
             app.get('/api/status', (req, res) => res.status(401).json({ error: 'Unauthorized' }));
         });
         try {
-            await federationFetch(remote.url, '/status', { token: 'bad' });
+            await federationFetch(remote.url, '/status', { token: 'bad', _skipSsrfCheck: true });
             expect.unreachable('should have thrown');
         } catch (err) {
             expect(err.code).toBe('REMOTE_AUTH_FAILED');
@@ -112,7 +114,7 @@ describe('federationFetch', () => {
             app.get('/api/status', (req, res) => res.status(403).json({ error: 'Forbidden' }));
         });
         try {
-            await federationFetch(remote.url, '/status', { token: 'bad' });
+            await federationFetch(remote.url, '/status', { token: 'bad', _skipSsrfCheck: true });
             expect.unreachable('should have thrown');
         } catch (err) {
             expect(err.code).toBe('REMOTE_AUTH_FAILED');

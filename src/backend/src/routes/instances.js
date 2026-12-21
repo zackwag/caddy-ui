@@ -4,7 +4,7 @@ import { discoverCaddyContainers } from '../dockerDiscovery.js';
 import { audited } from '../auditLog.js';
 import { addInstance, generateId, getInstances, isRemoteInstance, removeInstance, serverIdsFromConfig, updateInstance } from '../instances.js';
 import { getFederationToken, setFederationToken } from '../federationTokens.js';
-import { federationFetch } from '../federationTransport.js';
+import { federationFetch, resolveBackendDestination } from '../federationTransport.js';
 import { AppError, asAppError } from '../AppError.js';
 import { validateUrl } from '../validation.js';
 
@@ -22,11 +22,15 @@ router.get('/status', async (req, res) => {
         let online;
         if (remote) {
             const token = getFederationToken(instance.id);
-            try {
-                const response = await federationFetch(instance.backendUrl, '/version', { token });
-                online = response.ok;
-            } catch {
+            if (!token) {
                 online = false;
+            } else {
+                try {
+                    const response = await federationFetch(instance.backendUrl, '/version', { token });
+                    online = response.ok;
+                } catch {
+                    online = false;
+                }
             }
         } else {
             online = await isCaddyOnline(instance.adminUrl);
@@ -69,6 +73,10 @@ router.post('/', async (req, res) => {
     const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId, federationToken } = req.body;
     if (!name || typeof name !== 'string') {
         throw new AppError('VALIDATION_FAILED', { context: { field: 'name' } });
+    }
+    // Validate remote backend URL is reachable and not a blocked address
+    if (backendUrl) {
+        await resolveBackendDestination(backendUrl);
     }
     const id = generateId(name);
     let instance;
