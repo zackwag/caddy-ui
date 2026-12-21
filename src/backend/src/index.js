@@ -44,6 +44,7 @@ import { forgetConfigDrift, onExternalConfigurationChange, startConfigDriftMonit
 import { createProxyTrust } from './trustedProxies.js';
 import { getAvailableFonts, getEnabledLanguages } from './languages.js';
 import { loadFederationTokens, removeFederationToken } from './federationTokens.js';
+import { federationMiddleware } from './middleware/federation.js';
 
 // Read once here and passed to what depends on them
 const externalUrl = process.env.CADDY_UI_EXTERNAL_URL;
@@ -148,6 +149,9 @@ app.get('/api/metrics', metricsAuth, instanceMiddleware, metricsSummary);
 // All other /api/* routes require a session, then a valid instance.
 // Auth runs first so unauthenticated callers can't probe which instance ids exist.
 app.use('/api', authMiddleware, instanceMiddleware);
+
+// Remote instances are proxied to their backend; local instances proceed to feature routers.
+app.use('/api', federationMiddleware);
 
 app.use('/api/caddyfile', caddyfileRouter);
 app.use('/api/routes', routesRouter);
