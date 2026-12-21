@@ -19,10 +19,9 @@ function forwardHeaders(remoteHeaders, res) {
 }
 
 async function proxyToRemote(req, res, token) {
-    // Reconstruct the path relative to /api — req.path is already relative
-    // to the mount point, so for /api/caddyfile it's /caddyfile.
-    const search = req._parsedUrl?.search || '';
-    const path = req.path + search;
+    // Relative to /api, with the query. req.path isn't: it's only relative
+    // when the middleware is mounted on /api, not on a route such as /api/metrics.
+    const path = req.originalUrl.replace(/^\/api(?=\/|\?|$)/, '');
 
     const fetchHeaders = {};
     if (req.headers['content-type']) {
@@ -53,6 +52,8 @@ async function proxyToRemote(req, res, token) {
 
     res.status(response.status);
     forwardHeaders(response.headers, res);
+    // An event stream sends nothing until its first line; the browser needs the headers now.
+    res.flushHeaders();
 
     // Pipe the body — works for both JSON and SSE streams.
     if (response.body) {
@@ -64,8 +65,8 @@ async function proxyToRemote(req, res, token) {
             }
         });
         nodeStream.pipe(res);
-        // Clean up if the client disconnects
-        req.on('close', () => {
+        // Clean up if the client disconnects. The request itself closes once read.
+        res.on('close', () => {
             nodeStream.destroy();
         });
     } else {

@@ -142,6 +142,12 @@ export function getInstances() {
     return store.get().instances;
 }
 
+// Instances whose Caddy this backend reaches itself. A remote instance's own
+// backend monitors it, and its paths and container name mean nothing here.
+export function getLocalInstances() {
+    return getInstances().filter(instance => !isRemoteInstance(instance));
+}
+
 // Whether getInstances() is every instance there is. When it isn't (an entry
 // is ignored, or the file was set aside), an instance that seems to be missing
 // may only be unreadable, so nothing may be removed or reassigned on that basis.

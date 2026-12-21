@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { caddyGetConfig, fingerprintText, hasUnsettledWrites } from './caddy.js';
 import { NOT_APPLIED, UNCHANGED, VERIFIED } from './configVerification.js';
 import { readContainerFile } from './containerFs.js';
-import { getInstances } from './instances.js';
+import { getLocalInstances } from './instances.js';
 import { runExclusive } from './instanceQueue.js';
 import logger from './logger.js';
 import { configurationHistory } from './configurationHistory.js';
@@ -292,7 +292,7 @@ export async function checkInstance(instance, { report = true } = {}) {
 }
 
 export async function checkAllInstances() {
-    const instances = getInstances();
+    const instances = getLocalInstances();
     const ids = new Set(instances.map(instance => instance.id));
     for (const id of states.keys()) {
         if (!ids.has(id)) {

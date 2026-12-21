@@ -7,7 +7,7 @@ import { serve } from './fixtures/server.mjs';
 const { caddyGet, instances } = vi.hoisted(() => ({ caddyGet: vi.fn(), instances: [] }));
 
 vi.mock('../src/caddy.js', async importOriginal => ({ ...await importOriginal(), caddyGet }));
-vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => instances }));
+vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => instances, getLocalInstances: () => instances }));
 vi.mock('../src/caddyfileTitles.js', async importOriginal => ({ ...await importOriginal(), caddyfileTitlesEnabled: () => false }));
 
 const root = await mkdtemp(join(tmpdir(), 'caddy-ui-read-failures-'));

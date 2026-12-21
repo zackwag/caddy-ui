@@ -8,7 +8,7 @@ import { markConfigChanged } from '../src/caddy.js';
 const { caddyGet, instances, listed } = vi.hoisted(() => ({ caddyGet: vi.fn(), instances: [], listed: { complete: true } }));
 
 vi.mock('../src/caddy.js', async importOriginal => ({ ...await importOriginal(), caddyGet }));
-vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => [...instances], instancesComplete: () => listed.complete }));
+vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => [...instances], getLocalInstances: () => [...instances], instancesComplete: () => listed.complete }));
 vi.mock('../src/caddyfileTitles.js', async importOriginal => ({ ...await importOriginal(), caddyfileTitlesEnabled: () => false }));
 
 const root = await mkdtemp(join(tmpdir(), 'caddy-ui-notes-'));

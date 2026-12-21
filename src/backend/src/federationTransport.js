@@ -57,12 +57,15 @@ export async function federationFetch(backendUrl, path, { method = 'GET', header
     if (remoteInstanceId) {
         fetchHeaders['X-Instance-Id'] = remoteInstanceId;
     }
+    // The timeout covers the response headers only: a log stream's body stays open.
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(new DOMException('Remote backend timed out', 'TimeoutError')), TIMEOUT_MS);
     try {
         const response = await fetch(url, {
             method,
             headers: fetchHeaders,
             body,
-            signal: signal ?? AbortSignal.timeout(TIMEOUT_MS),
+            signal: signal ?? timeout.signal,
         });
         if (response.status === 401 || response.status === 403) {
             throw new AppError('REMOTE_AUTH_FAILED', {
@@ -79,5 +82,7 @@ export async function federationFetch(backendUrl, path, { method = 'GET', header
             cause: error,
             message: `Could not reach remote backend: ${error.message}`,
         });
+    } finally {
+        clearTimeout(timer);
     }
 }

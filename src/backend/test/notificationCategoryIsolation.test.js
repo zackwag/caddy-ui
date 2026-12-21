@@ -4,7 +4,7 @@ import { notificationsFixture } from './fixtures/notifications.mjs';
 const { sendWebhook } = vi.hoisted(() => ({ sendWebhook: vi.fn() }));
 vi.mock('../src/webhookTransport.js', () => ({ sendWebhook }));
 
-vi.mock('../src/instances.js', () => ({ getInstances: () => [{ id: 'i1', name: 'Main', adminUrl: 'http://localhost:2019', dataPath: '/data', containerName: '' }] }));
+vi.mock('../src/instances.js', () => ({ getInstances: () => [{ id: 'i1', name: 'Main', adminUrl: 'http://localhost:2019', dataPath: '/data', containerName: '' }], getLocalInstances: () => [{ id: 'i1', name: 'Main', adminUrl: 'http://localhost:2019', dataPath: '/data', containerName: '' }] }));
 
 const { listCertificates } = vi.hoisted(() => ({ listCertificates: vi.fn() }));
 vi.mock('../src/certificates.js', async importOriginal => ({ ...await importOriginal(), listCertificates }));

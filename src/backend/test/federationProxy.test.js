@@ -96,6 +96,24 @@ describe('federationMiddleware', () => {
         expect(data.instanceId).toBe('prod');
     });
 
+    it('proxies the same path and query when mounted on a route', async () => {
+        const remote = await startRemote(app => {
+            app.get('/api/metrics/raw', (req, res) => res.json({ url: req.originalUrl }));
+        });
+        await setFederationToken('remote-route', TOKEN);
+        const central = await serve(app => {
+            const instance = (req, _res, next) => {
+                req.instance = { id: 'remote-route', backendUrl: remote.url, remoteInstanceId: 'default' };
+                next();
+            };
+            app.get('/api/metrics/raw', instance, federationMiddleware);
+        });
+        servers.push(central);
+        const res = await fetch(central.url + '/api/metrics/raw?instance=remote-route');
+        expect(res.status).toBe(200);
+        expect((await res.json()).url).toBe('/api/metrics/raw?instance=remote-route');
+    });
+
     it('proxies POST body to remote backend', async () => {
         const remote = await startRemote(app => {
             app.post('/api/caddyfile', (req, res) => res.json({ received: req.body }));

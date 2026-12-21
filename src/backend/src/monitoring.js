@@ -1,4 +1,4 @@
-import { getInstances } from './instances.js';
+import { getLocalInstances } from './instances.js';
 import logger from './logger.js';
 import { getUpstreamChecks } from './observations.js';
 import { checkInstanceRoutes, failureReason } from './routeChecks.js';
@@ -93,7 +93,7 @@ export function runChecks(kind) {
     if (!PROBES[kind].enabled() || running.has(kind)) {
         return running.get(kind);
     }
-    const round = Promise.all(getInstances().map(inst => checkInstance(kind, inst)))
+    const round = Promise.all(getLocalInstances().map(inst => checkInstance(kind, inst)))
         .finally(() => running.delete(kind));
     running.set(kind, round);
     return round;

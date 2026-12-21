@@ -25,9 +25,11 @@ router.get('/status', async (req, res) => {
             if (!token) {
                 online = false;
             } else {
+                // An authenticated read of the remote's Caddy, so a revoked token or a
+                // stopped Caddy shows offline rather than just a reachable backend.
                 try {
-                    const response = await federationFetch(instance.backendUrl, '/version', { token });
-                    online = response.ok;
+                    const response = await federationFetch(instance.backendUrl, '/status', { token, remoteInstanceId: instance.remoteInstanceId || undefined });
+                    online = response.ok && (await response.json()).online === true;
                 } catch {
                     online = false;
                 }

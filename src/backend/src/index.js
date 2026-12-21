@@ -143,8 +143,8 @@ app.use('/api/logs/app', sessionMiddleware, appLogsRouter);
 // Metrics reads are public if CADDY_UI_PUBLIC_METRICS=true, otherwise they
 // require auth. Configuring metrics always does.
 const metricsAuth = publicMetrics ? [] : [authMiddleware];
-app.get('/api/metrics/raw', metricsAuth, instanceMiddleware, rawMetrics);
-app.get('/api/metrics', metricsAuth, instanceMiddleware, metricsSummary);
+app.get('/api/metrics/raw', metricsAuth, instanceMiddleware, federationMiddleware, rawMetrics);
+app.get('/api/metrics', metricsAuth, instanceMiddleware, federationMiddleware, metricsSummary);
 
 // All other /api/* routes require a session, then a valid instance.
 // Auth runs first so unauthenticated callers can't probe which instance ids exist.

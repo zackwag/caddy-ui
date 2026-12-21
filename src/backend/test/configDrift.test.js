@@ -33,7 +33,7 @@ vi.mock('../src/caddy.js', async importOriginal => ({
     }),
     hasUnsettledWrites: adminUrl => unsettled.has(adminUrl),
 }));
-vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => instances }));
+vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => instances, getLocalInstances: () => instances }));
 
 const { default: logger } = await import('../src/logger.js');
 const historyRoot = await mkdtemp(join(tmpdir(), 'caddy-ui-drift-history-'));

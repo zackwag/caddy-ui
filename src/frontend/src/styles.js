@@ -1531,6 +1531,7 @@ export const css = `
   .history-header-status--unknown { color: var(--muted); }
 
   .history-modal { width: 760px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+  .instance-modal { max-height: calc(100dvh - 32px); overflow-y: auto; }
   .history-timeline-wrap { position: relative; }
   .history-focus { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 12px; color: var(--accent2); }
 

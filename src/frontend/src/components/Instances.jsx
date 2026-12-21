@@ -311,7 +311,7 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
             </div>
 
             {editing && (
-                <Modal title={editing === "new" ? t("instances.addInstance") : t("instances.editInstance")} style={{ width: 520 }} onClose={() => setEditing(null)}
+                <Modal className="instance-modal" title={editing === "new" ? t("instances.addInstance") : t("instances.editInstance")} style={{ width: 520 }} onClose={() => setEditing(null)}
                     dirty={Object.keys(form).some(key => form[key] !== openedForm[key])}>
 
                     <div className="field">

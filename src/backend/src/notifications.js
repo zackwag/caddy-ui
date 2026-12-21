@@ -1,6 +1,6 @@
 import { isPasswordFallback, onAuthenticationEvent } from './authEvents.js';
 import { certificateName, listCertificates } from './certificates.js';
-import { getInstances } from './instances.js';
+import { getInstances, getLocalInstances } from './instances.js';
 import logger from './logger.js';
 import { debounceMs, getNotificationConfig, loadNotificationConfig, onNotificationConfigChange } from './notificationConfig.js';
 import { sendNotification } from './notificationDelivery.js';
@@ -356,7 +356,7 @@ async function remindExpiringApiTokens() {
 }
 
 const REMINDERS = [
-    { trigger: 'certExpiring', category: 'certificates', remind: () => Promise.all(getInstances().map(remindExpiringCertificates)) },
+    { trigger: 'certExpiring', category: 'certificates', remind: () => Promise.all(getLocalInstances().map(remindExpiringCertificates)) },
     { trigger: 'updateAvailable', category: 'updates', remind: remindUpdate },
     { trigger: 'apiTokenExpiring', category: 'api-tokens', remind: remindExpiringApiTokens },
 ];
