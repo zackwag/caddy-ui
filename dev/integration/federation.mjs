@@ -128,6 +128,10 @@ test('a central caddy/ui manages a remote instance with a management token', { t
     const history = (await remote.api('/caddyfile/history')).data;
     assert.ok(JSON.stringify(history).includes('Central'), 'The remote attributes the save to the token');
 
+    // Labels for every instance are this backend's, even while a remote instance is selected.
+    assert.equal((await central.api('/server-names/srv0', { method: 'PUT', body: { name: 'Central edge' } })).status, 200);
+    assert.deepEqual((await central.api('/server-names/all', { instanceId: id })).data, { default: { srv0: 'Central edge' } });
+
     for (const path of ['/status', '/routes', '/tls', '/health', '/logs', '/metrics', '/metrics/raw']) {
         const response = await central.api(path, { instanceId: id });
         assert.equal(response.status, 200, path);

@@ -36,7 +36,7 @@ import { claimSavedMaintenance, loadMaintenance, releaseInstanceMaintenance, ret
 import { forgetInstanceChecks, onCheckResults, startMonitoring } from './monitoring.js';
 import { claimNotes, cleanupOrphanedNotes, retryNoteClaims } from './noteOwners.js';
 import { loadRouteNotes, releaseInstanceNotes } from './routeNotes.js';
-import { loadServerNames, removeInstanceServerNames } from './serverNames.js';
+import { getAllServerNames, loadServerNames, removeInstanceServerNames } from './serverNames.js';
 import { loadSettings } from './settings.js';
 import { initUptimeHistory } from './uptimeHistory.js';
 import { getUpdateInfo, noteFrontendVersion, startUpdateCheck } from './updateCheck.js';
@@ -138,6 +138,9 @@ app.get('/api/version', (req, res) => {
 // Instance, settings, custom-theme and notification routes require a session but not instance middleware
 app.use('/api/instances', sessionMiddleware, instancesRouter);
 app.use('/api/federation', sessionMiddleware, createFederationRouter(federationSessions));
+// GET /api/server-names/all -- labels for every instance, keyed by instance ID. Application-wide,
+// so it's mounted ahead of the instance middleware and never forwarded to a remote instance's backend.
+app.get('/api/server-names/all', sessionMiddleware, (req, res) => res.json(getAllServerNames()));
 app.use('/api/settings', sessionMiddleware, settingsRouter);
 app.use('/api/custom-themes', sessionMiddleware, customThemesRouter);
 // Notification settings cover every instance, so they work with none configured

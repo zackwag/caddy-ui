@@ -70,7 +70,8 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
     }, []);
 
     useEffect(() => {
-        for (const inst of instances) {
+        // A remote instance's backend URL isn't a Caddy admin API: its own caddy/ui checks its servers.
+        for (const inst of instances.filter(entry => !entry.backendUrl)) {
             apiFetch(`/instances/servers?adminUrl=${encodeURIComponent(inst.adminUrl)}`)
                 .then(ids => setLiveServerIds(m => ({ ...m, [inst.id]: ids })))
                 .catch(() => { });
