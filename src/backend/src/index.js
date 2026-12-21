@@ -43,6 +43,7 @@ import { getUpdateInfo, noteFrontendVersion, startUpdateCheck } from './updateCh
 import { forgetConfigDrift, onExternalConfigurationChange, startConfigDriftMonitor } from './configDrift.js';
 import { createProxyTrust } from './trustedProxies.js';
 import { getAvailableFonts, getEnabledLanguages } from './languages.js';
+import { loadFederationTokens, removeFederationToken } from './federationTokens.js';
 
 // Read once here and passed to what depends on them
 const externalUrl = process.env.CADDY_UI_EXTERNAL_URL;
@@ -170,7 +171,7 @@ await loadRouteNotes();
 await initCaddyfileTitles();
 await loadCustomThemes();
 await initUptimeHistory();
-for (const release of [forgetInstanceNotifications, forgetInstanceChecks, forgetConfigDrift, removeInstanceServerNames, releaseInstanceMaintenance, releaseInstanceNotes]) {
+for (const release of [forgetInstanceNotifications, forgetInstanceChecks, forgetConfigDrift, removeInstanceServerNames, releaseInstanceMaintenance, releaseInstanceNotes, removeFederationToken]) {
     onInstanceRemoved(release);
 }
 // Saving an instance can make the owner of saved legacy state provable. Not
@@ -179,6 +180,7 @@ onInstanceSaved(() => {
     claimSavedMaintenance();
     claimNotes();
 });
+await loadFederationTokens();
 await initNotifications({ apiTokens: () => authentication.apiTokenMetadata() });
 onCheckResults(notifyCheckResults);
 // An instance whose check succeeded can be read again, so a claim that

@@ -71,7 +71,14 @@ function normalizeInstance(instance) {
         serverName: checkedName(instance.serverName || INSTANCE_DEFAULTS.serverName, 'serverName'),
         // Optional: where the editor finds {$VAR} names besides the container's environment.
         envPath: checked('envPath', value => value ? validatePath(value) : ''),
+        // Federation: a remote caddy-ui backend URL and which instance on it to manage.
+        backendUrl: instance.backendUrl ? checked('backendUrl', validateUrl) : '',
+        remoteInstanceId: typeof instance.remoteInstanceId === 'string' ? instance.remoteInstanceId : '',
     };
+}
+
+export function isRemoteInstance(instance) {
+    return Boolean(instance.backendUrl);
 }
 
 function buildDefaultInstance() {

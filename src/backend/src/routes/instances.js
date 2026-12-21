@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { caddyGet, isCaddyOnline } from '../caddy.js';
 import { discoverCaddyContainers } from '../dockerDiscovery.js';
 import { audited } from '../auditLog.js';
-import { addInstance, generateId, getInstances, removeInstance, serverIdsFromConfig, updateInstance } from '../instances.js';
+import { addInstance, generateId, getInstances, isRemoteInstance, removeInstance, serverIdsFromConfig, updateInstance } from '../instances.js';
+import { getFederationToken, setFederationToken } from '../federationTokens.js';
+import { federationFetch } from '../federationTransport.js';
 import { AppError, asAppError } from '../AppError.js';
 import { validateUrl } from '../validation.js';
 
@@ -15,7 +17,22 @@ router.get('/', (req, res) => {
 
 // GET /api/instances/status -- online/offline for each instance
 router.get('/status', async (req, res) => {
-    res.json(await Promise.all(getInstances().map(async ({ id, adminUrl }) => ({ id, online: await isCaddyOnline(adminUrl) }))));
+    res.json(await Promise.all(getInstances().map(async (instance) => {
+        const remote = isRemoteInstance(instance);
+        let online;
+        if (remote) {
+            const token = getFederationToken(instance.id);
+            try {
+                const response = await federationFetch(instance.backendUrl, '/version', { token });
+                online = response.ok;
+            } catch {
+                online = false;
+            }
+        } else {
+            online = await isCaddyOnline(instance.adminUrl);
+        }
+        return { id: instance.id, online, remote };
+    })));
 });
 
 // GET /api/instances/discover -- find Caddy containers via Docker
@@ -49,7 +66,7 @@ router.get('/servers', async (req, res) => {
 
 // POST /api/instances
 router.post('/', async (req, res) => {
-    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath } = req.body;
+    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId, federationToken } = req.body;
     if (!name || typeof name !== 'string') {
         throw new AppError('VALIDATION_FAILED', { context: { field: 'name' } });
     }
@@ -67,7 +84,12 @@ router.post('/', async (req, res) => {
             containerName,
             serverName,
             envPath,
+            backendUrl: backendUrl || undefined,
+            remoteInstanceId: remoteInstanceId || undefined,
         }));
+        if (federationToken && instance.backendUrl) {
+            await setFederationToken(instance.id, federationToken);
+        }
     } catch (err) {
         throw asAppError(err, 'INSTANCE_SAVE_FAILED');
     }
@@ -77,9 +99,9 @@ router.post('/', async (req, res) => {
 // PUT /api/instances/:id
 router.put('/:id', async (req, res) => {
     const { id } = req.params;
-    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath } = req.body;
+    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId, federationToken } = req.body;
     const raw = Object.fromEntries(
-        Object.entries({ name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath })
+        Object.entries({ name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId })
             .filter(([, v]) => v !== undefined)
     );
     let instance;
@@ -87,6 +109,9 @@ router.put('/:id', async (req, res) => {
         instance = await audited(req, { action: 'instance.edit', instanceId: id, details: { fields: Object.keys(raw) } }, () => updateInstance(id, raw));
     } catch (err) {
         throw asAppError(err, 'INSTANCE_SAVE_FAILED', { instanceId: id });
+    }
+    if (federationToken && instance.backendUrl) {
+        await setFederationToken(id, federationToken);
     }
     res.json(instance);
 });
