@@ -28,9 +28,9 @@ describe('resolveBackendDestination', () => {
         await expect(resolveBackendDestination('not-a-url')).rejects.toThrow();
     });
 
-    it('strips trailing slashes from the URL', async () => {
-        // This will reject on DNS resolution but validates the URL parsing
-        await expect(resolveBackendDestination('http://nonexistent.invalid:3001///')).rejects.toThrow();
+    it('strips trailing slashes from the URL, however many', async () => {
+        expect((await resolveBackendDestination('http://10.0.0.2:3001///')).url).toBe('http://10.0.0.2:3001');
+        expect((await resolveBackendDestination('http://10.0.0.2:3001' + '/'.repeat(100_000) + 'x/')).url).toBe('http://10.0.0.2:3001' + '/'.repeat(100_000) + 'x');
     });
 });
 
