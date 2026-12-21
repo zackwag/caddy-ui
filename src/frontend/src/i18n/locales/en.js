@@ -392,6 +392,17 @@ export default {
         none: '(none)',
         serverHint: 'The Caddy server (by Server ID, e.g. srv0) that new routes are added to. Server IDs come from Caddy; add labels on the Dashboard.',
         caddyfilePath: 'Caddyfile Path',
+        remote: 'Remote',
+        backendUrl: 'Backend URL',
+        backendUrlPlaceholder: 'https://remote-host:3001',
+        backendUrlHint: 'The caddy/ui backend URL on the remote host.',
+        remoteInstanceId: 'Remote Instance',
+        remoteInstanceIdPlaceholder: 'default',
+        remoteInstanceIdHint: 'Which instance on the remote backend to manage. Leave empty for the default.',
+        federationToken: 'Federation Token',
+        federationTokenPlaceholder: 'cui_...',
+        federationTokenHint: 'A management-scoped API token created on the remote backend.',
+        nameAndBackendRequired: 'Name and Backend URL are required for remote instances',
     },
 
     tls: {
