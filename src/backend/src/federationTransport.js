@@ -11,6 +11,15 @@ const TIMEOUT_MS = 10_000;
 export const FEDERATION_HEADER = 'X-Caddy-UI-Federation';
 export const BACKEND_ID = randomBytes(16).toString('hex');
 
+// Without a regex: /\/+$/ backtracks on a long run of slashes in an entered URL.
+function withoutTrailingSlashes(value) {
+    let end = value.length;
+    while (end > 0 && value[end - 1] === '/') {
+        end--;
+    }
+    return value.slice(0, end);
+}
+
 export async function resolveBackendDestination(rawUrl) {
     let url;
     try {
@@ -46,7 +55,7 @@ export async function resolveBackendDestination(rawUrl) {
         throw new AppError('REMOTE_UNAVAILABLE', { message: `Backend URL resolves to a blocked address: ${host}` });
     }
 
-    return { url: url.href.replace(/\/+$/, ''), address: records[0].address, family: records[0].family };
+    return { url: withoutTrailingSlashes(url.href), address: records[0].address, family: records[0].family };
 }
 
 export async function federationFetch(backendUrl, path, { method = 'GET', headers = {}, body, token, remoteInstanceId, signal, _skipSsrfCheck } = {}) {
@@ -55,7 +64,7 @@ export async function federationFetch(backendUrl, path, { method = 'GET', header
     if (!_skipSsrfCheck) {
         await resolveBackendDestination(backendUrl);
     }
-    const url = `${backendUrl.replace(/\/+$/, '')}/api${path}`;
+    const url = `${withoutTrailingSlashes(backendUrl)}/api${path}`;
     const fetchHeaders = {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
