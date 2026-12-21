@@ -196,4 +196,21 @@ describe('scoped read-only integration tokens', () => {
         await restarted.loadAuth();
         expect(restarted.verifyApiToken(issued.token)).toBeNull();
     });
+
+    it('accepts management-scoped tokens for write operations', async () => {
+        const f = await fixture();
+        const mgmt = await f.issue(input({ scopes: ['management'] }));
+        const res = await bearer(f.url, mgmt.token, '/status', { method: 'PUT' });
+        expect(res.status).not.toBe(403);
+    });
+
+    it('management tokens allow writes on instance routes but auth routes still require a session', async () => {
+        const f = await fixture();
+        const mgmt = await f.issue(input({ scopes: ['management'] }));
+        // Management scope allows PUT on instance routes
+        expect((await bearer(f.url, mgmt.token, '/status', { method: 'PUT' })).status).not.toBe(403);
+        // Auth management routes require session, not token
+        expect((await bearer(f.url, mgmt.token, '/auth/tokens')).status).toBe(401);
+        expect((await bearer(f.url, mgmt.token, '/auth/tokens', { method: 'POST' })).status).toBe(401);
+    });
 });

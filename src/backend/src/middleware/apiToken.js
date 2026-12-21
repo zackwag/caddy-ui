@@ -22,7 +22,7 @@ export function createApiTokenMiddleware(service) {
             if (!token) {
                 throw new AppError('UNAUTHORIZED');
             }
-            const scope = apiTokenScope(req.method, req.path);
+            const scope = apiTokenScope(req.method, req.path, token.scopes);
             if (!scope || !token.scopes.includes(scope)) {
                 throw new AppError('FORBIDDEN');
             }
