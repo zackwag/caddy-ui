@@ -62,6 +62,9 @@ export const ERROR_REGISTRY = Object.freeze({
     CONFLICT: { status: 409, level: 'warn' },
     UPSTREAM_UNAVAILABLE: { status: 502, level: 'error' },
     BACKEND_URL_UNKNOWN: { status: 503, level: 'error' },
+    REMOTE_UNAVAILABLE: { status: 502, level: 'error' },
+    REMOTE_AUTH_FAILED: { status: 502, level: 'warn' },
+    REMOTE_REQUEST_FAILED: { status: 502, level: 'error' },
     NO_INSTANCES: { status: 503, level: 'warn' },
 });
 

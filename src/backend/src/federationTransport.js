@@ -1,0 +1,78 @@
+import { isIP } from 'net';
+import { promises as dns } from 'dns';
+import { AppError } from './AppError.js';
+import { isBlockedAddress } from './webhookTransport.js';
+
+const TIMEOUT_MS = 10_000;
+
+export async function resolveBackendDestination(rawUrl) {
+    let url;
+    try {
+        url = new URL(rawUrl);
+    } catch {
+        throw new AppError('REMOTE_UNAVAILABLE', { message: `Invalid backend URL: ${rawUrl}` });
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        throw new AppError('REMOTE_UNAVAILABLE', { message: 'Backend URL must use http or https' });
+    }
+    url.username = '';
+    url.password = '';
+    url.hash = '';
+
+    const host = url.hostname.toLowerCase().replace(/^\[(.*)\]$/, '$1');
+    if (host === 'localhost' || host.endsWith('.localhost') || host === 'metadata.google.internal') {
+        throw new AppError('REMOTE_UNAVAILABLE', { message: `Backend URL host is blocked: ${host}` });
+    }
+
+    const literal = isIP(host);
+    let records;
+    try {
+        records = literal
+            ? [{ address: host, family: literal }]
+            : await dns.lookup(host, { all: true, verbatim: true });
+    } catch (cause) {
+        throw new AppError('REMOTE_UNAVAILABLE', { cause, message: `Backend URL host does not resolve: ${host}` });
+    }
+    if (!records.length) {
+        throw new AppError('REMOTE_UNAVAILABLE', { message: `Backend URL host does not resolve: ${host}` });
+    }
+    if (records.some(record => isBlockedAddress(record.address))) {
+        throw new AppError('REMOTE_UNAVAILABLE', { message: `Backend URL resolves to a blocked address: ${host}` });
+    }
+
+    return { url: url.href.replace(/\/+$/, ''), address: records[0].address, family: records[0].family };
+}
+
+export async function federationFetch(backendUrl, path, { method = 'GET', headers = {}, body, token, remoteInstanceId, signal } = {}) {
+    const url = `${backendUrl.replace(/\/+$/, '')}/api${path}`;
+    const fetchHeaders = {
+        Authorization: `Bearer ${token}`,
+        ...headers,
+    };
+    if (remoteInstanceId) {
+        fetchHeaders['X-Instance-Id'] = remoteInstanceId;
+    }
+    try {
+        const response = await fetch(url, {
+            method,
+            headers: fetchHeaders,
+            body,
+            signal: signal ?? AbortSignal.timeout(TIMEOUT_MS),
+        });
+        if (response.status === 401 || response.status === 403) {
+            throw new AppError('REMOTE_AUTH_FAILED', {
+                message: `Remote backend returned ${response.status}`,
+                context: { status: response.status },
+            });
+        }
+        return response;
+    } catch (error) {
+        if (error instanceof AppError) {
+            throw error;
+        }
+        throw new AppError('REMOTE_UNAVAILABLE', {
+            cause: error,
+            message: `Could not reach remote backend: ${error.message}`,
+        });
+    }
+}
