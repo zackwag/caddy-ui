@@ -114,7 +114,9 @@ test('capture real Dashboard, notification, observability, TLS, sidebar, route a
         assert.deepEqual(profile.requests.find(record => record.request.path === '/instances/discover').response.body, []);
         if (id === 'instances-empty') {
             assert.deepEqual(profile.requests[0].response.body, []);
-            assert.equal(profile.requests.find(record => record.request.path === '/server-names/all').response.status, 503);
+            // Application-wide, so it answers with no instance configured.
+            const labels = profile.requests.find(record => record.request.path === '/server-names/all').response;
+            assert.deepEqual([labels.status, labels.body], [200, {}]);
         } else {
             const [instance] = profile.requests[0].response.body;
             assert.equal(instance.containerName, '');
