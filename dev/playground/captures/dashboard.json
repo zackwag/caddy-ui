@@ -2150,16 +2150,12 @@
             "body": null
           },
           "response": {
-            "status": 503,
+            "status": 200,
             "headers": {
               "content-type": "application/json; charset=utf-8",
               "x-request-id": "00000000-0000-4000-8000-000000000089"
             },
-            "body": {
-              "code": "NO_INSTANCES",
-              "error": "Operation failed",
-              "requestId": "00000000-0000-4000-8000-000000000089"
-            }
+            "body": {}
           }
         }
       ]
