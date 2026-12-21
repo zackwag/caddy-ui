@@ -46,6 +46,8 @@ import { getAvailableFonts, getEnabledLanguages } from './languages.js';
 import { loadFederationTokens, removeFederationToken } from './federationTokens.js';
 import { AppError } from './AppError.js';
 import { federationMiddleware } from './middleware/federation.js';
+import { createFederationSessions, parseFederationCentrals } from './federationSessions.js';
+import { createFederationRouter, exchangeFederationCode, revokeFederationSession } from './routes/federation.js';
 import { BACKEND_ID, FEDERATION_HEADER } from './federationTransport.js';
 
 // Read once here and passed to what depends on them
@@ -111,9 +113,16 @@ for (const name of misnamedExternalUrlVariables(process.env)) {
     logger.warn(`${name} is set but ignored. Rename it to CADDY_UI_EXTERNAL_URL; until then, browser sign-in over plain HTTP is rejected.`);
 }
 app.use('/api', createCrossSiteMiddleware(externalUrl));
+// Central caddy/ui backends this one lets an administrator approve, from CADDY_UI_FEDERATION_CENTRALS.
+const federationSessions = createFederationSessions({ centrals: parseFederationCentrals(process.env.CADDY_UI_FEDERATION_CENTRALS) });
+authentication.sessions.onAllSessionsRevoked(() => federationSessions.revokeAll());
+
 // A federated request from this backend to itself would proxy forever.
 app.use('/api', (req, res, next) => next(req.get(FEDERATION_HEADER) === BACKEND_ID ? new AppError('REMOTE_LOOP') : undefined));
-app.use('/api', createApiTokenMiddleware(authentication));
+app.use('/api', createApiTokenMiddleware(authentication, federationSessions));
+// Cookie-free calls from a central backend: the code and the session token are the credentials.
+app.post('/api/federation/sessions', authLimiter, exchangeFederationCode(federationSessions));
+app.delete('/api/federation/sessions/current', revokeFederationSession(federationSessions));
 app.use('/api', createCsrfMiddleware(authentication.sessions));
 
 app.use('/api/auth', authLimiter, authRouter);
@@ -128,6 +137,7 @@ app.get('/api/version', (req, res) => {
 
 // Instance, settings, custom-theme and notification routes require a session but not instance middleware
 app.use('/api/instances', sessionMiddleware, instancesRouter);
+app.use('/api/federation', sessionMiddleware, createFederationRouter(federationSessions));
 app.use('/api/settings', sessionMiddleware, settingsRouter);
 app.use('/api/custom-themes', sessionMiddleware, customThemesRouter);
 // Notification settings cover every instance, so they work with none configured

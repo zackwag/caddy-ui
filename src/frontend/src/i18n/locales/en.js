@@ -107,6 +107,8 @@ export default {
         remoteAuthFailed: 'The remote caddy/ui backend rejected the federation token.',
         remoteRequestFailed: 'The request to the remote caddy/ui backend failed.',
         remoteLoop: 'A remote instance must point to another caddy/ui backend, at an instance that is local there.',
+        federationClientNotAllowed: 'This caddy/ui does not trust that central caddy/ui. Add its URL to CADDY_UI_FEDERATION_CENTRALS here.',
+        federationCodeInvalid: 'The sign-in code is invalid or has expired. Start the sign-in again.',
         clientParseFailed: 'Could not process the server response.',
         invalidLocalState: 'The local application state is invalid.',
     },
@@ -158,6 +160,7 @@ export default {
         application: 'Application',
         failed: '(failed)',
         instanceAdd: 'Added instance',
+        federationApprove: 'Allowed {{client}} to manage this instance',
         instanceEdit: 'Edited instance: {{fields}}',
         instanceRemove: 'Removed instance',
         serverNameSet: 'Named server {{server}} "{{name}}"',
@@ -221,6 +224,13 @@ export default {
         removePassword: 'Password to remove this passkey',
         confirmRemove: 'Remove passkey',
         signIn: 'Sign in with a passkey',
+    },
+
+    federation: {
+        request: 'The caddy/ui at {{client}} asks to manage {{instance}} for up to {{hours}} hours, or until you sign out there.',
+        scope: 'It can change this instance\'s Caddyfile, routes, certificates and maintenance mode, and read its logs and metrics. It can\'t change how you sign in, your settings or other instances. Changes it makes are recorded as yours.',
+        allow: 'Allow',
+        deny: 'Deny',
     },
 
     apiTokens: {

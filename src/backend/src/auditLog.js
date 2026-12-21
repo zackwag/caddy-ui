@@ -11,6 +11,7 @@ const AUDIT_ACTIONS = Object.freeze([
     'routeTitle.set',
     'notifications.configure',
     'history.delete',
+    'federation.approve',
 ]);
 // Oldest events are dropped beyond this many.
 export const AUDIT_LOG_LIMIT = 500;

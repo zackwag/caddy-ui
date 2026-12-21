@@ -4,6 +4,7 @@ import CaddyFile from "./components/CaddyFile.jsx";
 import { UtilityIcon } from "./components/Icons.jsx";
 import { ConfirmDialog, useConfirm } from "./components/Confirm.jsx";
 import Dashboard from "./components/Dashboard.jsx";
+import FederationApproval from "./components/FederationApproval.jsx";
 import Login from "./components/Login.jsx";
 import LoginCard, { LoginLogo } from "./components/LoginCard.jsx";
 import SecuritySettings from './components/SecuritySettings.jsx';
@@ -279,6 +280,8 @@ export default function App() {
                 </LoginCard>
             ) : !authState ? null : !authed ? (
                 <Login authState={authState} onLogin={refreshAuth} sessionExpired={sessionExpired} />
+            ) : location.pathname === "/federation/authorize" ? (
+                <FederationApproval />
             ) : (
                 <div className="shell">
                     <div className={`sidebar-overlay ${sidebarOpen ? "open" : ""}`} onClick={() => setSidebarOpen(false)} />

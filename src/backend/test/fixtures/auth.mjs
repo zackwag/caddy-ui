@@ -10,18 +10,26 @@ import { createCsrfMiddleware } from '../../src/middleware/csrf.js';
 import { createApiTokenMiddleware } from '../../src/middleware/apiToken.js';
 import { instanceMiddleware } from '../../src/middleware/instance.js';
 import { createAuthRouter } from '../../src/routes/auth.js';
+import { createFederationSessions } from '../../src/federationSessions.js';
+import { createFederationRouter, exchangeFederationCode, revokeFederationSession } from '../../src/routes/federation.js';
 import { serve } from './server.mjs';
 
-export async function authFixture({ env = {}, now, store } = {}) {
+export async function authFixture({ env = {}, now, store, federationCentrals = [] } = {}) {
     const directory = await mkdtemp(join(tmpdir(), 'caddy-auth-http-'));
     const path = join(directory, 'auth.json');
     store ??= createAuthStore(path, { now });
     const service = await initializeAuthentication({ store, env, now, sessions: createAuthSessions({ now }), externalUrls: parseExternalUrls(env.CADDY_UI_EXTERNAL_URL) });
+    // Mounted as in index.js
+    const federation = createFederationSessions({ centrals: federationCentrals, now });
+    service.sessions.onAllSessionsRevoked(() => federation.revokeAll());
     const server = await serve(app => {
         app.use('/api', createCrossSiteMiddleware(env.CADDY_UI_EXTERNAL_URL));
-        app.use('/api', createApiTokenMiddleware(service));
+        app.use('/api', createApiTokenMiddleware(service, federation));
+        app.post('/api/federation/sessions', exchangeFederationCode(federation));
+        app.delete('/api/federation/sessions/current', revokeFederationSession(federation));
         app.use('/api', createCsrfMiddleware(service.sessions));
         app.use('/api/auth', createAuthRouter(() => service));
+        app.use('/api/federation', sessionMiddleware, createFederationRouter(federation));
         app.get('/api/protected', authMiddleware, (_req, res) => res.json({ ok: true }));
         app.put('/api/protected', authMiddleware, (_req, res) => res.json({ ok: true }));
         app.put('/api/application', sessionMiddleware, (_req, res) => res.json({ ok: true }));
@@ -35,7 +43,7 @@ export async function authFixture({ env = {}, now, store } = {}) {
             req.on('close', () => res.end());
         });
     });
-    return { service, store, directory, path, url: server.url,
+    return { service, store, federation, directory, path, url: server.url,
         async close() {
             await server.close();
             await rm(directory, { recursive: true, force: true });

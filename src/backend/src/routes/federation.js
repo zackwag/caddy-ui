@@ -1,0 +1,65 @@
+import { Router } from 'express';
+import { AppError } from '../AppError.js';
+import { audited } from '../auditLog.js';
+import { FEDERATION_SESSION_MS } from '../federationSessions.js';
+import { getInstances } from '../instances.js';
+
+// What a central caddy/ui is asking for, checked before the administrator sees it.
+function requestedAccess(federation, { client, instance }) {
+    if (typeof client !== 'string' || !federation.allows(client)) {
+        throw new AppError('FEDERATION_CLIENT_NOT_ALLOWED', { context: { client: typeof client === 'string' ? client.slice(0, 200) : null } });
+    }
+    const target = getInstances().find(entry => entry.id === instance);
+    if (!target || target.backendUrl) {
+        throw new AppError('INSTANCE_SELECTION_INVALID', { context: { instanceId: instance } });
+    }
+    return { client, instance: { id: target.id, name: target.name } };
+}
+
+// Session only (mounted behind sessionMiddleware): approving access is the administrator's call.
+export function createFederationRouter(federation) {
+    const router = Router();
+
+    // GET /api/federation/request?client=&instance= -- what the approval page shows
+    router.get('/request', (req, res) => {
+        res.json({ ...requestedAccess(federation, req.query), hours: FEDERATION_SESSION_MS / 3_600_000 });
+    });
+
+    // POST /api/federation/codes -- the administrator approves; the browser carries the code back
+    router.post('/codes', async (req, res) => {
+        const { client, instance } = requestedAccess(federation, req.body ?? {});
+        const code = await audited(req, { action: 'federation.approve', instanceId: instance.id, instanceName: instance.name, details: { client } },
+            async () => federation.issueCode({ client, instanceId: instance.id, challenge: req.body.challenge }));
+        if (!code) {
+            throw new AppError('VALIDATION_FAILED', { context: { field: 'challenge' } });
+        }
+        res.json({ code });
+    });
+
+    return router;
+}
+
+// POST /api/federation/sessions -- the central backend redeems a code with its
+// PKCE verifier. Public and cookie-free, so it's mounted before CSRF checks.
+export function exchangeFederationCode(federation) {
+    return (req, res) => {
+        const { code, verifier, client } = req.body ?? {};
+        const session = federation.redeemCode({ code, verifier, client });
+        if (!session) {
+            throw new AppError('FEDERATION_CODE_INVALID');
+        }
+        res.set('Cache-Control', 'no-store');
+        res.json(session);
+    };
+}
+
+// DELETE /api/federation/sessions/current -- a central backend ends the session it holds.
+export function revokeFederationSession(federation) {
+    return (req, res) => {
+        if (!req.apiToken?.federation) {
+            throw new AppError('UNAUTHORIZED');
+        }
+        federation.revoke(req.headers.authorization.slice('Bearer '.length));
+        res.json({ ok: true });
+    };
+}
