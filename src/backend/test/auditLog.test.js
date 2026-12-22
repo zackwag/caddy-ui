@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { serve } from './fixtures/server.mjs';
 
 const { instances, accounts } = vi.hoisted(() => ({ instances: [], accounts: { user: 'administrator' } }));
-vi.mock('../src/instances.js', () => ({ getInstances: () => instances }));
+vi.mock('../src/instances.js', () => ({ findInstance: id => instances.find(instance => instance.id === id), getInstances: () => instances }));
 vi.mock('../src/middleware/auth.js', () => ({
     getAuthentication: () => ({
         resolveActor: actor => actor.type === 'user' && actor.id === 'account-1' ? { ...actor, name: accounts.user } : null,

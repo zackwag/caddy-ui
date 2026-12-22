@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { endConnections, watchConnection } from './sessionConnections.js';
 
 const COOKIE = 'caddy_ui_session';
 const SESSION_MS = 24 * 60 * 60 * 1000;
@@ -17,17 +18,14 @@ export function createAuthSessions({ secure = false, now = Date.now, limit = 204
 
     function remove(id, except) {
         const session = sessions.get(id);
+        if (!session) {
+            return;
+        }
         sessions.delete(id);
-        if (session) {
-            for (const listener of endListeners) {
-                listener(id);
-            }
+        for (const listener of endListeners) {
+            listener(id);
         }
-        for (const connection of session?.connections || []) {
-            if (connection !== except) {
-                connection.end();
-            }
-        }
+        endConnections(session, except);
     }
 
     function readSession(req) {
@@ -87,7 +85,6 @@ export function createAuthSessions({ secure = false, now = Date.now, limit = 204
         return session;
     }
 
-    // `except` is a response to leave open: the one reporting the revocation.
     function revokeAllSessions(except) {
         for (const id of [...sessions.keys()]) {
             remove(id, except);
@@ -117,13 +114,7 @@ export function createAuthSessions({ secure = false, now = Date.now, limit = 204
             return createSession(req, res, 'management');
         },
         watchSession(session, res) {
-            // End long-lived log streams on logout, recovery and expiration too.
-            session.connections.add(res);
-            const timer = setTimeout(() => res.end(), Math.max(0, session.expires - now()));
-            timer.unref();
-            const cleanup = () => { clearTimeout(timer); session.connections.delete(res); };
-            res.once('close', cleanup);
-            res.once('finish', cleanup);
+            watchConnection(session, res, now);
         },
         issueCsrfToken(req, res) {
             return (readSession(req) || createSession(req, res)).csrf;

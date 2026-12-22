@@ -2,23 +2,12 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { rm, writeFile } from 'node:fs/promises';
 import { serve } from './fixtures/server.mjs';
 
-// Skip SSRF checks — test servers bind to 127.0.0.1 which is blocked in production.
-vi.mock('../src/federationTransport.js', async (importOriginal) => {
-    const original = await importOriginal();
-    return {
-        ...original,
-        federationFetch: (url, path, opts) => original.federationFetch(url, path, { ...opts, _skipSsrfCheck: true }),
-    };
-});
-
-// What this browser session holds, by instance id. The store has its own tests.
-const tokens = vi.hoisted(() => new Map());
-vi.mock('../src/remoteSessions.js', () => ({
-    centralSessionId: () => 'central-session',
-    remoteSessions: { token: (_session, instance) => tokens.get(instance.id) ?? null, forget: (_session, instanceId) => tokens.delete(instanceId) },
-}));
+// Test servers bind to loopback, which production refuses.
+vi.mock('../src/outboundDestination.js', () => ({ resolveOutboundDestination: async url => ({ url: new URL(url) }) }));
+vi.mock('../src/middleware/auth.js', () => ({ browserSessionId: () => 'central-session' }));
 
 const { federationMiddleware } = await import('../src/middleware/federation.js');
+const { remoteSessions } = await import('../src/remoteSessions.js');
 const { BACKEND_ID, FEDERATION_HEADER } = await import('../src/federationTransport.js');
 
 const instancesDir = await vi.hoisted(async () => {
@@ -37,6 +26,8 @@ afterAll(async () => {
     delete process.env.INSTANCES_PATH;
 });
 
+const TOKEN = 'cuf_' + 'a'.repeat(43);
+
 const servers = [];
 afterEach(async () => {
     for (const s of servers.splice(0)) {
@@ -45,9 +36,20 @@ afterEach(async () => {
 });
 
 async function startRemote(handler) {
-    const s = await serve(handler);
+    const s = await serve(app => {
+        app.post('/api/federation/sessions', (_req, res) => res.json({ token: TOKEN, instanceId: signingInTo, expiresAt: new Date(Date.now() + 60_000).toISOString() }));
+        handler(app);
+    });
     servers.push(s);
     return s;
+}
+
+// Signs this browser session in to the instance, whose remote approves everything.
+let signingInTo;
+async function signIn(instance) {
+    signingInTo = instance.remoteInstanceId || 'default';
+    const url = new URL(remoteSessions.start({ sessionId: 'central-session', instance, client: 'http://central.example' }));
+    await remoteSessions.finish({ sessionId: 'central-session', state: url.searchParams.get('state'), code: 'code' });
 }
 
 async function startCentral(instanceOverride) {
@@ -65,13 +67,11 @@ async function startCentral(instanceOverride) {
     return s;
 }
 
-const TOKEN = 'cuf_' + 'a'.repeat(43);
-
 describe('federationMiddleware', () => {
     beforeEach(async () => {
         await writeFile(process.env.INSTANCES_PATH, JSON.stringify([]));
         await instances.loadInstances();
-        tokens.clear();
+        remoteSessions.endSession('central-session');
     });
 
     it('calls next() for local instances', async () => {
@@ -89,10 +89,9 @@ describe('federationMiddleware', () => {
                 res.json({ remote: true, auth: req.headers.authorization, instanceId: req.headers['x-instance-id'] });
             });
         });
-        tokens.set('remote-1', TOKEN);
-        const central = await startCentral({
-            id: 'remote-1', backendUrl: remote.url, remoteInstanceId: 'prod',
-        });
+        const instance = { id: 'remote-1', backendUrl: remote.url, remoteInstanceId: 'prod' };
+        await signIn(instance);
+        const central = await startCentral(instance);
         const res = await fetch(central.url + '/api/status');
         expect(res.status).toBe(200);
         const data = await res.json();
@@ -105,8 +104,9 @@ describe('federationMiddleware', () => {
         const remote = await startRemote(app => {
             app.get('/api/status', (req, res) => res.json({ via: req.get(FEDERATION_HEADER) }));
         });
-        tokens.set('remote-chain', TOKEN);
-        const central = await startCentral({ id: 'remote-chain', backendUrl: remote.url, remoteInstanceId: 'default' });
+        const instance = { id: 'remote-chain', backendUrl: remote.url, remoteInstanceId: 'default' };
+        await signIn(instance);
+        const central = await startCentral(instance);
         expect((await (await fetch(central.url + '/api/status')).json()).via).toBe(BACKEND_ID);
         const forwarded = await fetch(central.url + '/api/status', { headers: { [FEDERATION_HEADER]: 'another-backend' } });
         expect(forwarded.status).toBe(508);
@@ -117,13 +117,14 @@ describe('federationMiddleware', () => {
         const remote = await startRemote(app => {
             app.get('/api/metrics/raw', (req, res) => res.json({ url: req.originalUrl }));
         });
-        tokens.set('remote-route', TOKEN);
+        const instance = { id: 'remote-route', backendUrl: remote.url, remoteInstanceId: 'default' };
+        await signIn(instance);
         const central = await serve(app => {
-            const instance = (req, _res, next) => {
-                req.instance = { id: 'remote-route', backendUrl: remote.url, remoteInstanceId: 'default' };
+            const select = (req, _res, next) => {
+                req.instance = instance;
                 next();
             };
-            app.get('/api/metrics/raw', instance, federationMiddleware);
+            app.get('/api/metrics/raw', select, federationMiddleware);
         });
         servers.push(central);
         const res = await fetch(central.url + '/api/metrics/raw?instance=remote-route');
@@ -135,10 +136,9 @@ describe('federationMiddleware', () => {
         const remote = await startRemote(app => {
             app.post('/api/caddyfile', (req, res) => res.json({ received: req.body }));
         });
-        tokens.set('remote-2', TOKEN);
-        const central = await startCentral({
-            id: 'remote-2', backendUrl: remote.url, remoteInstanceId: 'default',
-        });
+        const instance = { id: 'remote-2', backendUrl: remote.url, remoteInstanceId: 'default' };
+        await signIn(instance);
+        const central = await startCentral(instance);
         const res = await fetch(central.url + '/api/caddyfile', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -157,10 +157,9 @@ describe('federationMiddleware', () => {
                 setTimeout(() => { res.write('data: line2\n\n'); res.end(); }, 50);
             });
         });
-        tokens.set('remote-3', TOKEN);
-        const central = await startCentral({
-            id: 'remote-3', backendUrl: remote.url, remoteInstanceId: '',
-        });
+        const instance = { id: 'remote-3', backendUrl: remote.url, remoteInstanceId: '' };
+        await signIn(instance);
+        const central = await startCentral(instance);
         const res = await fetch(central.url + '/api/logs/stream');
         expect(res.headers.get('content-type')).toContain('text/event-stream');
         const text = await res.text();
@@ -169,10 +168,11 @@ describe('federationMiddleware', () => {
     });
 
     it('returns REMOTE_UNAVAILABLE when remote is down', async () => {
-        tokens.set('remote-down', TOKEN);
-        const central = await startCentral({
-            id: 'remote-down', backendUrl: 'http://127.0.0.1:1', remoteInstanceId: '',
-        });
+        const remote = await startRemote(() => {});
+        const instance = { id: 'remote-down', backendUrl: remote.url, remoteInstanceId: '' };
+        await signIn(instance);
+        await remote.close();
+        const central = await startCentral(instance);
         const res = await fetch(central.url + '/api/status');
         expect(res.status).toBe(502);
         expect((await res.json()).code).toBe('REMOTE_UNAVAILABLE');
@@ -182,7 +182,6 @@ describe('federationMiddleware', () => {
         const remote = await startRemote(app => {
             app.get('/api/status', (_req, res) => res.json({ ok: true }));
         });
-        // No token set for this instance
         const central = await startCentral({
             id: 'no-token', backendUrl: remote.url, remoteInstanceId: '',
         });
@@ -192,29 +191,32 @@ describe('federationMiddleware', () => {
     });
 
     it('forgets a session the remote ended and asks for a sign-in', async () => {
+        let ended = true;
         const remote = await startRemote(app => {
-            app.get('/api/status', (_req, res) => res.status(401).json({ error: 'Unauthorized' }));
+            app.get('/api/status', (_req, res) => (ended ? res.status(401).json({ error: 'Unauthorized' }) : res.json({ ok: true })));
         });
-        tokens.set('remote-401', TOKEN);
-        const central = await startCentral({
-            id: 'remote-401', backendUrl: remote.url, remoteInstanceId: '',
-        });
+        const instance = { id: 'remote-401', backendUrl: remote.url, remoteInstanceId: '' };
+        await signIn(instance);
+        const central = await startCentral(instance);
         const res = await fetch(central.url + '/api/status');
         expect(res.status).toBe(403);
         expect((await res.json()).code).toBe('REMOTE_SIGN_IN_REQUIRED');
-        expect(tokens.has('remote-401')).toBe(false);
+        ended = false;
+        expect((await fetch(central.url + '/api/status')).status).toBe(403);
     });
 
     it('keeps the session when the remote refuses one request', async () => {
         const remote = await startRemote(app => {
             app.get('/api/status', (_req, res) => res.status(403).json({ code: 'FORBIDDEN' }));
+            app.get('/api/routes', (_req, res) => res.json([]));
         });
-        tokens.set('remote-403', TOKEN);
-        const central = await startCentral({ id: 'remote-403', backendUrl: remote.url, remoteInstanceId: '' });
+        const instance = { id: 'remote-403', backendUrl: remote.url, remoteInstanceId: '' };
+        await signIn(instance);
+        const central = await startCentral(instance);
         const res = await fetch(central.url + '/api/status');
         expect(res.status).toBe(502);
         expect((await res.json()).code).toBe('REMOTE_AUTH_FAILED');
-        expect(tokens.get('remote-403')).toBe(TOKEN);
+        expect((await fetch(central.url + '/api/routes')).status).toBe(200);
     });
 
     it('forwards query parameters to the remote', async () => {
@@ -223,10 +225,9 @@ describe('federationMiddleware', () => {
                 res.json({ filter: req.query.filter });
             });
         });
-        tokens.set('remote-qs', TOKEN);
-        const central = await startCentral({
-            id: 'remote-qs', backendUrl: remote.url, remoteInstanceId: '',
-        });
+        const instance = { id: 'remote-qs', backendUrl: remote.url, remoteInstanceId: '' };
+        await signIn(instance);
+        const central = await startCentral(instance);
         const res = await fetch(central.url + '/api/routes?filter=srv0');
         expect((await res.json()).filter).toBe('srv0');
     });

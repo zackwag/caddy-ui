@@ -1,8 +1,9 @@
 import { Readable } from 'node:stream';
 import { isRemoteInstance } from '../instances.js';
-import { centralSessionId, remoteSessions } from '../remoteSessions.js';
-import { FEDERATION_HEADER, federationFetch } from '../federationTransport.js';
+import { remoteSessions } from '../remoteSessions.js';
+import { FEDERATION_HEADER } from '../federationTransport.js';
 import { AppError } from '../AppError.js';
+import { browserSessionId } from './auth.js';
 
 // Headers that should not be forwarded from the remote response.
 const HOP_BY_HOP = new Set([
@@ -18,7 +19,7 @@ function forwardHeaders(remoteHeaders, res) {
     }
 }
 
-async function proxyToRemote(req, res, token) {
+async function proxyToRemote(req, res) {
     // Relative to /api, with the query. req.path isn't: it's only relative
     // when the middleware is mounted on /api, not on a route such as /api/metrics.
     const path = req.originalUrl.replace(/^\/api(?=\/|\?|$)/, '');
@@ -42,12 +43,10 @@ async function proxyToRemote(req, res, token) {
         }
     }
 
-    const response = await federationFetch(req.instance.backendUrl, path, {
+    const response = await remoteSessions.request(browserSessionId(req), req.instance, path, {
         method: req.method,
         headers: fetchHeaders,
         body,
-        token,
-        remoteInstanceId: req.instance.remoteInstanceId || undefined,
     });
 
     res.status(response.status);
@@ -74,25 +73,13 @@ async function proxyToRemote(req, res, token) {
     }
 }
 
-export function federationMiddleware(req, res, next) {
+export async function federationMiddleware(req, res, next) {
     if (!isRemoteInstance(req.instance)) {
         return next();
     }
     // A remote instance must be local on its own backend: forwarding twice could loop.
     if (req.get(FEDERATION_HEADER)) {
-        return next(new AppError('REMOTE_LOOP', { message: 'A federated request cannot be forwarded again' }));
+        throw new AppError('REMOTE_LOOP', { message: 'A federated request cannot be forwarded again' });
     }
-    const sessionId = centralSessionId(req);
-    const token = sessionId && remoteSessions.token(sessionId, req.instance);
-    if (!token) {
-        return next(new AppError('REMOTE_SIGN_IN_REQUIRED', { context: { instanceId: req.instance.id } }));
-    }
-    proxyToRemote(req, res, token).catch(error => {
-        // The remote ended the session: it expired, or was revoked there.
-        if (error.code === 'REMOTE_AUTH_FAILED' && error.context?.status === 401) {
-            remoteSessions.forget(sessionId, req.instance.id);
-            return next(new AppError('REMOTE_SIGN_IN_REQUIRED', { cause: error, context: { instanceId: req.instance.id } }));
-        }
-        next(error);
-    });
+    await proxyToRemote(req, res);
 }

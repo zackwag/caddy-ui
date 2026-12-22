@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { endConnections, watchConnection } from './sessionConnections.js';
 
 // A central caddy/ui reaches this backend's instances only through sessions an
 // administrator approves here, signed in on this backend's own page. Codes and
@@ -25,15 +26,6 @@ export function parseFederationCentrals(value = '') {
 export function createFederationSessions({ centrals = [], now = Date.now, limit = 256 } = {}) {
     const codes = new Map();
     const sessions = new Map();
-
-    // Ends a session's open responses, such as a live log stream, except the one reporting it.
-    function end(session, except) {
-        for (const connection of session?.connections ?? []) {
-            if (connection !== except) {
-                connection.end();
-            }
-        }
-    }
 
     function sweep() {
         for (const store of [codes, sessions]) {
@@ -94,14 +86,8 @@ export function createFederationSessions({ centrals = [], now = Date.now, limit 
             }
             return session;
         },
-        // Like a browser session's, a response stays open only while its session lasts.
         watch(session, res) {
-            session.connections.add(res);
-            const timer = setTimeout(() => res.end(), Math.max(0, session.expires - now()));
-            timer.unref();
-            const cleanup = () => { clearTimeout(timer); session.connections.delete(res); };
-            res.once('close', cleanup);
-            res.once('finish', cleanup);
+            watchConnection(session, res, now);
         },
         // `except` is the response reporting the revocation.
         revoke(token, except) {
@@ -109,13 +95,17 @@ export function createFederationSessions({ centrals = [], now = Date.now, limit 
                 return false;
             }
             const session = sessions.get(hex(token));
-            end(session, except);
-            return sessions.delete(hex(token));
+            if (!session) {
+                return false;
+            }
+            sessions.delete(hex(token));
+            endConnections(session, except);
+            return true;
         },
         // Changing how the administrator signs in ends what earlier sign-ins approved.
         revokeAll() {
             for (const session of sessions.values()) {
-                end(session);
+                endConnections(session);
             }
             codes.clear();
             sessions.clear();

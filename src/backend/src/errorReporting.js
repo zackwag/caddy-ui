@@ -41,6 +41,9 @@ function attachError(res, error) {
 
 export function sendAppError(res, error) {
     attachError(res, error);
+    if (error.context?.retryAfter) {
+        res.set('Retry-After', String(error.context.retryAfter));
+    }
     return res.status(error.status).json(publicError(error));
 }
 

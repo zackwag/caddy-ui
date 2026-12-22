@@ -36,8 +36,9 @@ function checkedName(value, field) {
 
 // The only form of an instance the rest of the backend sees: every field
 // present, paths resolved and the admin URL normalized, so requests and
-// background work key per-instance state the same way. Omitted fields take
-// INSTANCE_DEFAULTS; an empty container name is local mode, which has no
+// background work key per-instance state the same way. Omitted and
+// blank fields take INSTANCE_DEFAULTS, except that a blank container name is
+// local mode, which has no
 // container output and so always reads its log file. Throws
 // VALIDATION_FAILED naming the field that isn't safe.
 function normalizeInstance(instance) {
@@ -54,7 +55,7 @@ function normalizeInstance(instance) {
     if (typeof instance.id !== 'string' || !instance.id) {
         throw invalidField('id');
     }
-    const logSource = instance.logSource ?? INSTANCE_DEFAULTS.logSource;
+    const logSource = instance.logSource || INSTANCE_DEFAULTS.logSource;
     if (!LOG_SOURCES.includes(logSource)) {
         throw invalidField('logSource');
     }
@@ -65,10 +66,10 @@ function normalizeInstance(instance) {
         // Remote instances use backendUrl as the admin URL placeholder since
         // the proxy handles all communication with Caddy through the remote backend.
         adminUrl: checked(instance.backendUrl ? 'backendUrl' : 'adminUrl', validateUrl),
-        configPath: checked('configPath', value => validatePath(value ?? INSTANCE_DEFAULTS.configPath)),
-        logPath: checked('logPath', value => validatePath(value ?? INSTANCE_DEFAULTS.logPath)),
+        configPath: checked('configPath', value => validatePath(value || INSTANCE_DEFAULTS.configPath)),
+        logPath: checked('logPath', value => validatePath(value || INSTANCE_DEFAULTS.logPath)),
         logSource: containerName ? logSource : 'file',
-        dataPath: checked('dataPath', value => validatePath(value ?? INSTANCE_DEFAULTS.dataPath)),
+        dataPath: checked('dataPath', value => validatePath(value || INSTANCE_DEFAULTS.dataPath)),
         containerName,
         serverName: checkedName(instance.serverName || INSTANCE_DEFAULTS.serverName, 'serverName'),
         // Optional: where the editor finds {$VAR} names besides the container's environment.
@@ -162,16 +163,16 @@ export function storedInstanceIds() {
     return [...instances.map(instance => instance.id), ...excluded.map(entry => entry?.id).filter(id => typeof id === 'string')];
 }
 
+// The instance with exactly this id, if there is one.
+export function findInstance(id) {
+    return getInstances().find(instance => instance.id === id);
+}
+
 // Only an omitted or default selection falls back to the first instance. Any
 // other unknown id returns null, so a stale selection can't reach another instance.
 export function getInstance(id) {
-    const instances = getInstances();
     const selected = id || DEFAULT_INSTANCE_ID;
-    const match = instances.find(i => i.id === selected);
-    if (match) {
-        return match;
-    }
-    return selected === DEFAULT_INSTANCE_ID ? instances[0] || null : null;
+    return findInstance(selected) ?? (selected === DEFAULT_INSTANCE_ID ? getInstances()[0] : null) ?? null;
 }
 
 // An id for a new instance, from its name, that no instance has yet.

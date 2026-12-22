@@ -1,6 +1,6 @@
 import { isPasswordFallback, onAuthenticationEvent } from './authEvents.js';
 import { certificateName, listCertificates } from './certificates.js';
-import { getInstances, getLocalInstances } from './instances.js';
+import { findInstance, getInstances, getLocalInstances } from './instances.js';
 import logger from './logger.js';
 import { debounceMs, getNotificationConfig, loadNotificationConfig, onNotificationConfigChange } from './notificationConfig.js';
 import { sendNotification } from './notificationDelivery.js';
@@ -199,7 +199,7 @@ async function attempt(record, pending) {
     }
     const { type, alert, attemptNumber } = pending;
     if (!enabled(transitionTrigger(record.kind, type)) || record.online !== (type === 'online')
-        || !getInstances().some(inst => inst.id === record.instanceId)) {
+        || !findInstance(record.instanceId)) {
         cancelPending(record);
         return;
     }

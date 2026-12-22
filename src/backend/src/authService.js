@@ -4,7 +4,7 @@ import { createAuthStore, validateCredentials } from './authStore.js';
 import { createAuthSessions } from './authSessions.js';
 import { API_TOKEN_SCOPES, MAX_API_TOKENS, validApiTokenInput } from './apiTokenPolicy.js';
 import { servesOnlyHttps } from './externalUrls.js';
-import { getInstances } from './instances.js';
+import { findInstance } from './instances.js';
 import logger from './logger.js';
 import { createPasskeyService } from './passkeys.js';
 import { PasskeyValidationError } from './passkeyPolicy.js';
@@ -134,7 +134,7 @@ export async function createAuthService({ store = createAuthStore(), env = proce
         issueApiToken(req, res, input) {
             return serialize(async () => {
                 requireManagement(req, res);
-                if (!validApiTokenInput(input) || input.instanceIds.some(id => !getInstances().some(instance => instance.id === id))) {
+                if (!validApiTokenInput(input) || input.instanceIds.some(id => !findInstance(id))) {
                     throw new AppError('VALIDATION_FAILED');
                 }
                 if (store.listApiTokens().length >= MAX_API_TOKENS) {

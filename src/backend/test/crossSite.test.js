@@ -5,8 +5,12 @@ import { createCrossSiteMiddleware, crossSiteRejectionCode, isCrossSiteWrite, mi
 
 function postThrough(configured, headers) {
     let outcome;
-    const res = { locals: {}, status: () => res, json: body => { outcome = body.code; return res; } };
-    createCrossSiteMiddleware(configured)({ method: 'POST', headers }, res, () => { outcome = 'next'; });
+    const middleware = createCrossSiteMiddleware(configured);
+    try {
+        middleware({ method: 'POST', headers }, {}, () => { outcome = 'next'; });
+    } catch (error) {
+        outcome = error.code;
+    }
     return outcome;
 }
 

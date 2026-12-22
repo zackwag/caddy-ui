@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { getAuthentication } from '../middleware/auth.js';
-import { sendAppError } from '../errorReporting.js';
 import { AppError } from '../AppError.js';
 
 export function createAuthRouter(getService = getAuthentication) {
@@ -16,17 +15,7 @@ export function createAuthRouter(getService = getAuthentication) {
         res.json({ csrfToken: getService().sessions.issueCsrfToken(req, res) });
     });
 
-    function operation(handler) {
-        return async (req, res) => {
-            try { await handler(req, res, getService()); }
-            catch (error) {
-                if (error?.code === 'TOTP_RATE_LIMITED') {
-                    res.set('Retry-After', String(error.context.retryAfter));
-                }
-                sendAppError(res, error instanceof AppError ? error : new AppError('REQUEST_FAILED', { cause: error }));
-            }
-        };
-    }
+    const operation = handler => (req, res) => handler(req, res, getService());
     router.post('/sessions', operation(async (req, res, service) => {
         const result = await service.login(req, res, req.body);
         res.json({ ok: true, ...result });

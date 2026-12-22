@@ -1,5 +1,4 @@
 import { AppError } from '../AppError.js';
-import { sendAppError } from '../errorReporting.js';
 import { parseExternalUrls } from '../externalUrls.js';
 import { isSafeMethod } from './safeMethods.js';
 
@@ -73,7 +72,7 @@ export function createCrossSiteMiddleware(publicUrl) {
         if (!isCrossSiteWrite(req.method, req.headers, hasExpected ? expectedOrigins : null)) {
             return next();
         }
-        return sendAppError(res, new AppError(crossSiteRejectionCode(req.headers, hasExpected), {
+        throw new AppError(crossSiteRejectionCode(req.headers, hasExpected), {
             message: hasExpected ? 'Rejected cross-site request'
                 : 'Browser-origin writes without same-origin Fetch Metadata require CADDY_UI_EXTERNAL_URL',
             context: {
@@ -81,6 +80,6 @@ export function createCrossSiteMiddleware(publicUrl) {
                 site: req.headers['sec-fetch-site'] ?? null,
                 expectedOrigins: hasExpected ? [...expectedOrigins] : null,
             },
-        }));
+        });
     };
 }

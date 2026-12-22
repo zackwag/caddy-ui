@@ -43,3 +43,8 @@ export function sessionMiddleware(req, res, next) {
     }
     authMiddleware(req, res, next);
 }
+
+// The browser session a request belongs to. API tokens have none, so they never reach a remote.
+export function browserSessionId(req) {
+    return req.apiToken ? null : getAuthentication().sessions.readSession(req)?.id ?? null;
+}

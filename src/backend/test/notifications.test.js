@@ -5,7 +5,7 @@ const { sendWebhook } = vi.hoisted(() => ({ sendWebhook: vi.fn() }));
 vi.mock('../src/webhookTransport.js', () => ({ sendWebhook }));
 
 const instances = vi.hoisted(() => [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }]);
-vi.mock('../src/instances.js', () => ({ getInstances: () => instances }));
+vi.mock('../src/instances.js', () => ({ findInstance: id => instances.find(instance => instance.id === id), getInstances: () => instances }));
 
 const logger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 vi.mock('../src/logger.js', () => ({ default: logger }));
