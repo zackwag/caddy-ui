@@ -4,8 +4,9 @@ import { useEffect } from "react";
 export const REFRESH_INTERVAL_MS = 30000;
 export const STATUS_INTERVAL_MS = 15000;
 
-// Calls `load` now and then every `ms`, until it changes or the component
-// unmounts, when the AbortSignal it's passed aborts. Pass null to stop.
+// Calls `load` now and then every `ms`, or just once when `ms` is null, until
+// it changes or the component unmounts, when the AbortSignal it's passed
+// aborts. A null `load` does nothing.
 export function usePoll(load, ms) {
     useEffect(() => {
         if (!load) {
@@ -13,17 +14,9 @@ export function usePoll(load, ms) {
         }
         const controller = new AbortController();
         load(controller.signal);
-        const timer = setInterval(() => load(controller.signal), ms);
+        const timer = ms === null ? null : setInterval(() => load(controller.signal), ms);
         return () => { clearInterval(timer); controller.abort(); };
     }, [load, ms]);
 }
 
-// usePoll without repeating: `load` runs once, until it changes or the
-// component unmounts.
-export function useLoad(load) {
-    useEffect(() => {
-        const controller = new AbortController();
-        load(controller.signal);
-        return () => controller.abort();
-    }, [load]);
-}
+export const useLoad = load => usePoll(load, null);

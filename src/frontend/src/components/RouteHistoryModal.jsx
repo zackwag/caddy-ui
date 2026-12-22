@@ -1,7 +1,7 @@
 import { localizeError } from "../utils/errorMessages.js";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { REFRESH_INTERVAL_MS } from "../hooks/usePoll.js";
+import { REFRESH_INTERVAL_MS, usePoll } from "../hooks/usePoll.js";
 import HealthDot from "./HealthDot.jsx";
 import Modal from "./Modal.jsx";
 import { apiFetch } from "../utils/api.js";
@@ -43,32 +43,22 @@ export default function RouteHistoryModal({ title, upstream, route, onClose }) {
     const [focus, setFocus] = useState(null);
     const target = route || upstream;
 
-    useEffect(() => {
-        let cancelled = false;
-        const load = () => {
-            const since = Date.now() - range.ms;
-            const param = route ? `route=${encodeURIComponent(route)}` : `upstream=${encodeURIComponent(upstream)}`;
-            apiFetch(`/health/history?${param}&since=${since}`)
-                .then(data => {
-                    if (cancelled) {
-                        return;
-                    }
-                    // Keep the window and its data together. Unrelated renders
-                    // should not move the window or invalidate its summary.
-                    const now = Date.now();
-                    setSnapshot({ entries: data.entries, intervalMs: data.intervalMs || 0, now });
-                    setFocus(current => current && current.incidentEnd > now - range.ms && current.start < now ? current : null);
-                    setError(null);
-                })
-                .catch(e => { if (!cancelled) { setError(e); } });
-        };
-        load();
-        if (!autoRefresh) {
-            return () => { cancelled = true; };
-        }
-        const timer = setInterval(load, REFRESH_INTERVAL_MS);
-        return () => { cancelled = true; clearInterval(timer); };
-    }, [upstream, route, range, autoRefresh]);
+    const load = useCallback(signal => {
+        const since = Date.now() - range.ms;
+        const param = route ? `route=${encodeURIComponent(route)}` : `upstream=${encodeURIComponent(upstream)}`;
+        apiFetch(`/health/history?${param}&since=${since}`, { signal })
+            .then(data => {
+                // Keep the window and its data together. Unrelated renders
+                // should not move the window or invalidate its summary.
+                const now = Date.now();
+                setSnapshot({ entries: data.entries, intervalMs: data.intervalMs || 0, now });
+                setFocus(current => current && current.incidentEnd > now - range.ms && current.start < now ? current : null);
+                setError(null);
+            })
+            .catch(e => { if (!signal.aborted) { setError(e); } });
+    }, [upstream, route, range]);
+
+    usePoll(load, autoRefresh ? REFRESH_INTERVAL_MS : null);
 
     const overviewStart = now - range.ms;
     const rangeStart = focus ? Math.max(focus.start, overviewStart) : overviewStart;

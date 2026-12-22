@@ -3,9 +3,6 @@
 export const MAX_VISIBLE_TOASTS = 4;
 const TOAST_DURATION_MS = 6000;
 
-// A state error represents a continuing incident; an event represents one
-// user action. Correlation IDs are intentionally NOT part of deduplication.
-
 // Framework-independent store so duplicate suppression, recovery and timer
 // behavior can be tested without rendering React.
 export function createNotificationCenter({
@@ -40,26 +37,21 @@ export function createNotificationCenter({
         publish();
     };
 
-    function notify(msg, type = 'info', diagnostic = null, policy = {}) {
-        const mode = policy?.mode ?? 'event';
-        const key = policy?.key;
-        if (mode !== 'event' && mode !== 'state') {
-            throw new TypeError('Notification mode must be event or state');
-        }
-        if (mode === 'state' && (typeof key !== 'string' || !key.trim())) {
-            throw new TypeError('State notifications require a stable incident key');
-        }
-        if (mode === 'state') {
-            if (incidents.has(key)) {
+    // `incidentKey` names a continuing incident, shown once until it recovers.
+    // Without one, the toast is about a single user action. Correlation IDs are
+    // intentionally NOT part of deduplication.
+    function notify(msg, type = 'info', diagnostic = null, incidentKey = null) {
+        if (incidentKey) {
+            if (incidents.has(incidentKey)) {
                 return false;
             }
-            incidents.add(key);
+            incidents.add(incidentKey);
         }
         const toast = {
             id: String(++sequence), msg, type,
             code: diagnostic?.code || diagnostic?.warningCode || null,
             requestId: diagnostic?.requestId || null,
-            ...(mode === 'state' ? { incidentKey: key } : {}),
+            incidentKey,
         };
         toasts = [...toasts, toast];
         if (toasts.length > maxVisible) {

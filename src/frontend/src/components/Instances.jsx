@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { REFRESH_INTERVAL_MS, useLoad } from "../hooks/usePoll.js";
+import { REFRESH_INTERVAL_MS } from "../hooks/usePoll.js";
 import { INSTANCE_DEFAULTS } from "../settings.js";
 import { apiFetch, clearInstanceId, getInstanceId } from "../utils/api.js";
 import { signInToRemote } from "../utils/remoteSignIn.js";
+import ErrorNote from "./ErrorNote.jsx";
 import Modal from "./Modal.jsx";
 import Select from "./Select.jsx";
 import StatusDot from "./StatusDot.jsx";
@@ -14,10 +15,8 @@ const ADMIN_URL_PLACEHOLDER = "http://caddy:2019";
 // A blank container name means local mode
 const EMPTY_FORM = { name: "", adminUrl: "", containerName: "", envPath: "", backendUrl: "", remoteInstanceId: "", ...INSTANCE_DEFAULTS };
 
-export default function Instances({ toast, confirm, onInstancesChange, instanceStatus, signInRequired }) {
+export default function Instances({ toast, confirm, instances, instancesError, onReload, onInstancesChange, instanceStatus, signInRequired }) {
     const { t } = useTranslation();
-    const [instances, setInstances] = useState([]);
-    const [loading, setLoading] = useState(true);
     const [editing, setEditing] = useState(null);
     const [form, setForm] = useState(EMPTY_FORM);
     // What the form opened with, so Escape keeps changes made since
@@ -33,12 +32,8 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
     // Live server IDs per instance, to flag a "new routes go to" server Caddy doesn't have
     const [liveServerIds, setLiveServerIds] = useState({});
 
-    const load = useCallback(signal => {
-        toast.track('instances.load', apiFetch("/instances", { signal }), { signal })
-            .then(setInstances)
-            .catch(() => { })
-            .finally(() => setLoading(false));
-    }, [toast]);
+    // Other tabs and clients can change the list too
+    useEffect(onReload, [onReload]);
 
     // Set once discovery fails, which stops the background scan until
     // discovery is asked for again: each scan would fail and be logged
@@ -64,15 +59,13 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
 
     const didAutoDiscover = useRef(false);
 
-    useLoad(load);
-
     useEffect(() => {
         apiFetch("/server-names/all").then(setServerLabels).catch(() => { });
     }, []);
 
     useEffect(() => {
         // A remote instance's backend URL isn't a Caddy admin API: its own caddy/ui checks its servers.
-        for (const inst of instances.filter(entry => !entry.backendUrl)) {
+        for (const inst of (instances || []).filter(entry => !entry.backendUrl)) {
             apiFetch(`/instances/servers?adminUrl=${encodeURIComponent(inst.adminUrl)}`)
                 .then(ids => setLiveServerIds(m => ({ ...m, [inst.id]: ids })))
                 .catch(() => { });
@@ -85,11 +78,11 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
     };
 
     useEffect(() => {
-        if (!loading && instances.length === 0 && !didAutoDiscover.current) {
+        if (instances?.length === 0 && !didAutoDiscover.current) {
             didAutoDiscover.current = true;
             discover();
         }
-    }, [loading, instances.length, discover]);
+    }, [instances, discover]);
 
     useEffect(() => {
         if (discoveryFailed) {
@@ -134,7 +127,7 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
     // blank means local mode
     const openEdit = (inst) => openForm(inst.id, Object.fromEntries(Object.entries(EMPTY_FORM).map(([key, fallback]) => [key, inst[key] || fallback])));
 
-    const isRemote = form.backendUrl?.trim() ? true : false;
+    const isRemote = !!form.backendUrl.trim();
 
     const save = async () => {
         if (isRemote && !form.name.trim()) {
@@ -156,7 +149,6 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
             }
             setEditing(null);
             setDiscovered(null);
-            load();
             onInstancesChange();
         } catch (e) {
             toast.error(e);
@@ -172,7 +164,6 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
         try {
             await apiFetch(`/instances/${inst.id}`, { method: "DELETE" });
             toast.success(t("instances.removed"));
-            load();
             if (inst.id === getInstanceId()) {
                 clearInstanceId();
             } else {
@@ -185,13 +176,14 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
 
     const update = (patch) => setForm(f => ({ ...f, ...patch }));
 
-    if (loading) {
-        return <div className="loading">{t("common.loading")}</div>;
+    if (!instances) {
+        return instancesError ? <ErrorNote error={instancesError} /> : <div className="loading">{t("common.loading")}</div>;
     }
 
     return (
         <>
             <div className="gap-16">
+                <ErrorNote error={instancesError} />
                 <div className="card">
                     <div className="flex-between" style={{ marginBottom: 0 }}>
                         <div className="card-title" style={{ marginBottom: 0 }}>{t("instances.title")}</div>
@@ -272,8 +264,8 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                                     <div>
                                         <span className="field-label">{t("instances.newRoutesGoTo")}</span>
                                         <div className="data-val mono">
-                                            {serverLabel(inst.id, inst.serverName || EMPTY_FORM.serverName)}
-                                            {liveServerIds[inst.id] && !liveServerIds[inst.id].includes(inst.serverName || EMPTY_FORM.serverName) && (
+                                            {serverLabel(inst.id, inst.serverName)}
+                                            {liveServerIds[inst.id] && !liveServerIds[inst.id].includes(inst.serverName) && (
                                                 <span className="badge badge-red" style={{ marginLeft: 8 }} title={t("instances.notInCaddyHint")}>{t("instances.notInCaddy")}</span>
                                             )}
                                         </div>

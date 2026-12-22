@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { logLink } from "../utils/logSource.js";
 import { createNotificationCenter } from "../utils/notificationCenter.js";
 import { createToast } from "../utils/toast.js";
 
@@ -30,7 +31,7 @@ export function Toasts({ toasts }) {
                     {toast.code && <code style={{ marginLeft: 8 }}>{toast.code}</code>}
                     {toast.requestId && (
                         <> {' · '}
-                            <Link to={`/logs?dist=app&search=${encodeURIComponent(toast.requestId)}`}>
+                            <Link to={logLink({ source: "app", search: toast.requestId })}>
                                 {t('errors.viewLogs')}
                             </Link>
                         </>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetch } from "../hooks/useFetch.js";
-import { NOTIFICATION_PROVIDERS } from "../settings.js";
+import { NOTIFICATION_PROVIDERS } from "../notificationProviders.js";
 import { apiFetch } from "../utils/api.js";
 import ErrorNote from "./ErrorNote.jsx";
 import NotificationMessages from "./NotificationMessages.jsx";
@@ -15,19 +15,34 @@ const CUSTOM_SCHEMA = `{
   "timestamp": "2026-08-18T12:00:00.000Z"
 }`;
 
-// eslint-disable-next-line i18next/no-literal-string -- Example provider endpoint
-const NTFY_URL_PLACEHOLDER = "https://ntfy.sh/my-caddy-alerts";
-// eslint-disable-next-line i18next/no-literal-string -- Example provider endpoint
-const DISCORD_URL_PLACEHOLDER = "https://discord.com/api/webhooks/...";
-// eslint-disable-next-line i18next/no-literal-string -- Example provider endpoint
-const SLACK_URL_PLACEHOLDER = "https://hooks.slack.com/services/T.../B.../...";
-// eslint-disable-next-line i18next/no-literal-string -- Example provider endpoint
-const GOTIFY_URL_PLACEHOLDER = "https://gotify.example.com";
-// eslint-disable-next-line i18next/no-literal-string -- Example custom webhook endpoint
-const CUSTOM_URL_PLACEHOLDER = "https://hooks.example.com/notify";
-
-// Product names, untranslated; the custom webhook is described instead
-const PROVIDER_NAMES = { ntfy: "ntfy", discord: "Discord", slack: "Slack", pushover: "Pushover", gotify: "Gotify" };
+// The chosen provider's settings.
+function ProviderFields({ provider, settings, onChange }) {
+    const { t } = useTranslation();
+    const { fields, hintKey } = NOTIFICATION_PROVIDERS[provider];
+    return (
+        <div className="config-grid">
+            {fields.map(({ key, labelKey, type, placeholder, placeholderKey, options }) => (
+                <div key={key} className={options ? undefined : "config-grid-full"}>
+                    <label className="field-label">{t(labelKey)}</label>
+                    {options ? (
+                        <Select value={settings[key]} onChange={e => onChange({ [key]: e.target.value })}>
+                            {options.map(option => <option key={option} value={option}>{option}</option>)}
+                        </Select>
+                    ) : (
+                        <input
+                            className="config-input"
+                            type={type}
+                            placeholder={placeholderKey ? t(placeholderKey) : placeholder}
+                            value={settings[key]}
+                            onChange={e => onChange({ [key]: e.target.value })}
+                        />
+                    )}
+                </div>
+            ))}
+            {hintKey && <div className="hint config-grid-full" style={{ marginBottom: 0 }}>{t(hintKey)}</div>}
+        </div>
+    );
+}
 
 export default function Notifications({ toast }) {
     const { t } = useTranslation();
@@ -88,149 +103,23 @@ export default function Notifications({ toast }) {
                     <div>
                         <label className="field-label">{t("notifications.provider")}</label>
                         <Select value={config.provider} onChange={e => update({ provider: e.target.value })}>
-                            {NOTIFICATION_PROVIDERS.map(provider => (
-                                <option key={provider} value={provider}>{PROVIDER_NAMES[provider] ?? t("notifications.customWebhook")}</option>
+                            {Object.entries(NOTIFICATION_PROVIDERS).map(([provider, { name, nameKey }]) => (
+                                <option key={provider} value={provider}>{name ?? t(nameKey)}</option>
                             ))}
                         </Select>
                     </div>
                 </div>
 
-                {config.provider === 'ntfy' && (
-                    <div className="config-grid">
-                        <div className="config-grid-full">
-                            <label className="field-label">{t("notifications.ntfyTopicUrl")}</label>
-                            <input
-                                className="config-input"
-                                type="url"
-                                placeholder={NTFY_URL_PLACEHOLDER}
-                                value={config.ntfy.url}
-                                onChange={e => updateSection('ntfy', { url: e.target.value })}
-                            />
-                        </div>
-                    </div>
-                )}
-
-                {config.provider === 'discord' && (
-                    <div className="config-grid">
-                        <div className="config-grid-full">
-                            <label className="field-label">{t("notifications.discordWebhookUrl")}</label>
-                            <input
-                                className="config-input"
-                                type="url"
-                                placeholder={DISCORD_URL_PLACEHOLDER}
-                                value={config.discord.webhookUrl}
-                                onChange={e => updateSection('discord', { webhookUrl: e.target.value })}
-                            />
-                            <div className="hint" style={{ marginTop: '6px', marginBottom: 0 }}>
-                                {t("notifications.discordHint")}
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {config.provider === 'slack' && (
-                    <div className="config-grid">
-                        <div className="config-grid-full">
-                            <label className="field-label">{t("notifications.slackWebhookUrl")}</label>
-                            <input
-                                className="config-input"
-                                type="url"
-                                placeholder={SLACK_URL_PLACEHOLDER}
-                                value={config.slack.webhookUrl}
-                                onChange={e => updateSection('slack', { webhookUrl: e.target.value })}
-                            />
-                            <div className="hint" style={{ marginTop: '6px', marginBottom: 0 }}>
-                                {t("notifications.slackHint")}
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {config.provider === 'pushover' && (
-                    <div className="config-grid">
-                        <div className="config-grid-full">
-                            <label className="field-label">{t("notifications.userKey")}</label>
-                            <input
-                                className="config-input"
-                                type="text"
-                                placeholder={t("notifications.userKeyPlaceholder")}
-                                value={config.pushover.userKey}
-                                onChange={e => updateSection('pushover', { userKey: e.target.value })}
-                            />
-                        </div>
-                        <div className="config-grid-full">
-                            <label className="field-label">{t("notifications.apiToken")}</label>
-                            <input
-                                className="config-input"
-                                type="text"
-                                placeholder={t("notifications.apiTokenPlaceholder")}
-                                value={config.pushover.apiToken}
-                                onChange={e => updateSection('pushover', { apiToken: e.target.value })}
-                            />
-                            <div className="hint" style={{ marginTop: '6px', marginBottom: 0 }}>
-                                {t("notifications.pushoverHint")}
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {config.provider === 'gotify' && (
-                    <div className="config-grid">
-                        <div className="config-grid-full">
-                            <label className="field-label">{t("notifications.gotifyServerUrl")}</label>
-                            <input
-                                className="config-input"
-                                type="url"
-                                placeholder={GOTIFY_URL_PLACEHOLDER}
-                                value={config.gotify.url}
-                                onChange={e => updateSection('gotify', { url: e.target.value })}
-                            />
-                        </div>
-                        <div className="config-grid-full">
-                            <label className="field-label">{t("notifications.appToken")}</label>
-                            <input
-                                className="config-input"
-                                type="text"
-                                placeholder={t("notifications.appTokenPlaceholder")}
-                                value={config.gotify.appToken}
-                                onChange={e => updateSection('gotify', { appToken: e.target.value })}
-                            />
-                            <div className="hint" style={{ marginTop: '6px', marginBottom: 0 }}>
-                                {t("notifications.gotifyHint")}
-                            </div>
-                        </div>
-                    </div>
-                )}
+                <ProviderFields provider={config.provider} settings={config[config.provider]} onChange={patch => updateSection(config.provider, patch)} />
 
                 {config.provider === 'custom' && (
-                    <>
-                        <div className="config-grid">
-                            <div className="config-grid-full">
-                                <label className="field-label">{t("notifications.webhookUrl")}</label>
-                                <input
-                                    className="config-input"
-                                    type="url"
-                                    placeholder={CUSTOM_URL_PLACEHOLDER}
-                                    value={config.custom.url}
-                                    onChange={e => updateSection('custom', { url: e.target.value })}
-                                />
-                            </div>
-                            <div>
-                                <label className="field-label">{t("notifications.httpMethod")}</label>
-                                <Select value={config.custom.method} onChange={e => updateSection('custom', { method: e.target.value })}>
-                                    <option value="POST">POST</option>
-                                    <option value="PUT">PUT</option>
-                                </Select>
-                            </div>
+                    <div style={{ marginTop: '12px' }}>
+                        <label className="field-label">{t("notifications.jsonSchema")}</label>
+                        <pre className="history-preview" style={{ marginTop: '6px', whiteSpace: 'pre' }}>{CUSTOM_SCHEMA}</pre>
+                        <div className="hint" style={{ marginTop: '6px', marginBottom: 0 }}>
+                            {t("notifications.jsonSchemaHint")}
                         </div>
-                        <div style={{ marginTop: '12px' }}>
-                            <label className="field-label">{t("notifications.jsonSchema")}</label>
-                            <pre className="history-preview" style={{ marginTop: '6px', whiteSpace: 'pre' }}>{CUSTOM_SCHEMA}</pre>
-                            <div className="hint" style={{ marginTop: '6px', marginBottom: 0 }}>
-                                {t("notifications.jsonSchemaHint")}
-                            </div>
-                        </div>
-                    </>
+                    </div>
                 )}
             </div>
 

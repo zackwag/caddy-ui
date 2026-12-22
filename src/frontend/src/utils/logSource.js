@@ -18,9 +18,15 @@ export function lineLevel(line) {
     return /error/i.test(line) ? 'error' : /warn/i.test(line) ? 'warn' : null;
 }
 
-// Link destinations use the same IDs as the log source selector.
-export function resolveLogSource(search) {
-    return new URLSearchParams(search).get('dist') === 'app' ? 'app' : 'caddy';
+// A link to the Logs view that opens a log source and searches it.
+export function logLink({ source, search }) {
+    return `/logs?${new URLSearchParams({ dist: source, search })}`;
+}
+
+// What the Logs view's query asks for.
+export function parseLogLink(query) {
+    const params = new URLSearchParams(query);
+    return { source: params.get('dist') === 'app' ? 'app' : 'caddy', search: params.get('search') || '' };
 }
 
 export function readLogResponse(data, source) {
