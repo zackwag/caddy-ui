@@ -96,6 +96,9 @@ jobs:
       - name: Test localization capture cleanup
         run: npm run i18n:preview:check-capture
 
+      - name: Test the localization preview in Chromium
+        run: npm run i18n:preview:check-browser
+
       - name: Test error handling and live logs in Chromium
         run: npm run test:dev-caddy:e2e
 
