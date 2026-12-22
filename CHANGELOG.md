@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.12.1](https://github.com/zackwag/caddy-ui/compare/v3.12.0...v3.12.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **federation:** end a central's open streams when its session ends ([#668](https://github.com/zackwag/caddy-ui/issues/668)) ([fa09cdb](https://github.com/zackwag/caddy-ui/commit/fa09cdbfb50a9e9bfc80f8c5dad928775735379a))
+
 ## [3.12.0](https://github.com/zackwag/caddy-ui/compare/v3.11.6...v3.12.0) (2026-12-22)
 
 
