@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.12.2](https://github.com/zackwag/caddy-ui/compare/v3.12.1...v3.12.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* correct remote instance proxying and give shared logic one owner ([#670](https://github.com/zackwag/caddy-ui/issues/670)) ([a5f6a1f](https://github.com/zackwag/caddy-ui/commit/a5f6a1f00de4f88a79914838214d9c3821a70e7d))
+
 ## [3.12.1](https://github.com/zackwag/caddy-ui/compare/v3.12.0...v3.12.1) (2026-12-22)
 
 
