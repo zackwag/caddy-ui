@@ -152,6 +152,21 @@ test('the fast route-status poll stops after one route-check round', { timeout: 
     assert(slow <= 3, `polls at the normal interval after one round (${slow} loads in 60s)`);
 });
 
+test('an instance list that fails to load is an error, not an empty installation', { timeout: 90000 }, async t => {
+    const f = await setup(t);
+    const { page } = f;
+    await page.route('**/api/instances', failure);
+    const discovered = [];
+    page.on('request', request => { if (request.url().endsWith('/api/instances/discover')) { discovered.push(request.url()); } });
+    await page.goto(f.origin + '/instances');
+    await page.getByRole('alert').waitFor();
+    assert.equal(await page.getByRole('button', { name: '+ Add Instance' }).count(), 0);
+    assert.deepEqual(discovered, [], 'nothing is discovered for an installation that may already be configured');
+    await page.unroute('**/api/instances', failure);
+    await page.reload();
+    await page.getByRole('button', { name: '+ Add Instance' }).waitFor();
+});
+
 test('Escape keeps a new instance form that has unsaved input', { timeout: 90000 }, async t => {
     const f = await setup(t);
     const { page } = f;

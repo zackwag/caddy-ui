@@ -34,9 +34,7 @@ npm ci --prefix src/frontend
 npm ci --prefix dev
 ```
 
-Shared dev lint uses both application packages. The frontend playground tests also
-currently consume modules from `dev/`; aligning those tests with their owner is a
-separate follow-up. See [codebase onboarding](docs/src/contributing-codebase.md)
+Shared dev lint uses both application packages. See [codebase onboarding](docs/src/contributing-codebase.md)
 for the commands relevant to your change.
 
 ## Before opening a PR

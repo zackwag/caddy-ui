@@ -91,7 +91,7 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
             tls_connection_policies: [{}], routes: [{ match: [{ host: ['preview.internal'] }],
                 handle: [{ handler: 'static_response', body: 'Internal certificate preview' }] }] };
         await loadConfig(certified);
-        const certRecord = await until(() => successful('/tls'), certRecord => certRecord.response.body.some(cert => cert.domain === 'preview.internal' && cert.status === 'valid'), 'the internal certificate');
+        const certRecord = await until(() => successful('/tls'), certRecord => certRecord.response.body.some(cert => cert.domain === 'preview.internal' && cert.status === 'valid'), 'The internal certificate was not issued');
         assert.equal(certRecord.response.body.length, 1);
         const tlsValid = { id: 'tls-internal-valid', requests: [certRecord] };
         // Served by Caddy, but with no block in the Caddyfile to edit
@@ -101,7 +101,7 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         const orphaned = structuredClone(original);
         orphaned.apps.tls = { automation: { policies: [] } };
         await loadConfig(orphaned);
-        const orphanRecord = await until(() => successful('/tls'), orphanRecord => orphanRecord.response.body.some(cert => cert.domain === 'preview.internal' && cert.status === 'orphaned'), 'the orphaned certificate');
+        const orphanRecord = await until(() => successful('/tls'), orphanRecord => orphanRecord.response.body.some(cert => cert.domain === 'preview.internal' && cert.status === 'orphaned'), 'The certificate was not reported as orphaned');
         const tlsOrphaned = { id: 'tls-internal-orphaned', requests: [orphanRecord] };
         assert.equal(tlsOrphaned.requests[0].response.body[0].status, 'orphaned');
 
@@ -131,7 +131,7 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         const empty = structuredClone(original);
         empty.apps.http.servers = {};
         await loadConfig(empty);
-        const noServers = await until(() => snapshot('dashboard-empty'), noServers => noServers.requests[0].response.body.serverCount === 0, 'a config without servers');
+        const noServers = await until(() => snapshot('dashboard-empty'), noServers => noServers.requests[0].response.body.serverCount === 0, 'Servers were still reported after they were removed');
         assert.equal(noServers.requests[0].response.body.online, true, JSON.stringify(noServers.requests[0].response.body));
         const routesEmpty = await routeSnapshot('routes-empty');
         assert.deepEqual(routesEmpty.requests[0].response.body, []);
@@ -143,9 +143,9 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         assert.deepEqual(instancesEmpty.requests[0].response.body, []);
         client = main;
         await harness.stop('preview');
-        const stopped = await until(() => snapshot('dashboard-stopped'), stopped => stopped.requests[0].response.body.online === false, 'Caddy to stop');
+        const stopped = await until(() => snapshot('dashboard-stopped'), stopped => stopped.requests[0].response.body.online === false, 'Caddy was still reported online after stopping');
         assert.equal(stopped.requests[0].response.body.code, 'CADDY_STATUS_UNAVAILABLE');
-        const sidebarStopped = await until(() => sidebarSnapshot('sidebar-stopped'), sidebarStopped => sidebarStopped.requests[3].response.body.online === false, 'the sidebar to show Caddy stopped');
+        const sidebarStopped = await until(() => sidebarSnapshot('sidebar-stopped'), sidebarStopped => sidebarStopped.requests[3].response.body.online === false, 'The sidebar still reported Caddy online after stopping');
         assert.equal(sidebarOnline.requests[3].response.body.online, true);
         return {
             csrfContext: { source: { commit }, record: csrfRecord },

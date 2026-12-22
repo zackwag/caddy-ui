@@ -1,6 +1,6 @@
 import { rm, writeFile } from 'node:fs/promises';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isRemoteInstance, addInstance, loadInstances } from '../src/instances.js';
+import { INSTANCE_FIELDS, isRemoteInstance, addInstance, loadInstances } from '../src/instances.js';
 import { serverIdsFromConfig } from '../src/routeConfig.js';
 
 const instancesDirectory = await vi.hoisted(async () => {
@@ -49,6 +49,11 @@ describe('remote instance fields', () => {
         });
         expect(instance.backendUrl).toBe('https://remote.example.com:3001');
         expect(instance.remoteInstanceId).toBe('default');
+    });
+
+    it('lets every field but the id be set through the API', async () => {
+        const instance = await addInstance({ id: 'local', name: 'Local', adminUrl: 'http://caddy:2019' });
+        expect(Object.keys(instance).sort()).toEqual(['id', ...INSTANCE_FIELDS].sort());
     });
 
     it('defaults backendUrl and remoteInstanceId to empty string', async () => {
