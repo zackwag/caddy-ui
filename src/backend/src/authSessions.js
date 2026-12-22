@@ -100,12 +100,10 @@ export function createAuthSessions({ secure = false, now = Date.now, limit = 204
         // Called with a session's id whenever it ends: sign-out, expiry or revocation.
         onSessionEnded(listener) {
             endListeners.add(listener);
-            return () => endListeners.delete(listener);
         },
         // Called when every session is revoked, such as after a credential change.
         onAllSessionsRevoked(listener) {
             revokeAllListeners.add(listener);
-            return () => revokeAllListeners.delete(listener);
         },
         // Signs every browser out, and this one back in: changing how the
         // administrator signs in ends sessions and streams opened before it.

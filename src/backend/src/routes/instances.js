@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { caddyGet, isCaddyOnline } from '../caddy.js';
 import { discoverCaddyContainers } from '../dockerDiscovery.js';
 import { audited } from '../auditLog.js';
-import { addInstance, findInstance, generateId, getInstances, getLocalInstances, isRemoteInstance, removeInstance, updateInstance } from '../instances.js';
+import { addInstance, findInstance, generateId, getInstances, getLocalInstances, isRemoteInstance, removeInstance, updateInstance, INSTANCE_FIELDS } from '../instances.js';
 import { browserSessionId } from '../middleware/auth.js';
 import { remoteSessions } from '../remoteSessions.js';
 import { checkBackendDestination, federationFetch } from '../federationTransport.js';
@@ -81,10 +81,8 @@ router.get('/servers', async (req, res) => {
     }
 });
 
-const FIELDS = ['name', 'adminUrl', 'configPath', 'logPath', 'logSource', 'dataPath', 'containerName', 'serverName', 'envPath', 'backendUrl', 'remoteInstanceId'];
-
 function instanceFields(body) {
-    return Object.fromEntries(FIELDS.filter(field => body[field] !== undefined).map(field => [field, body[field]]));
+    return Object.fromEntries(INSTANCE_FIELDS.filter(field => body[field] !== undefined).map(field => [field, body[field]]));
 }
 
 router.post('/', async (req, res) => {

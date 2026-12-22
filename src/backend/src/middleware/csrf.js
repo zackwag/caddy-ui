@@ -3,8 +3,8 @@ import { isSafeMethod } from './safeMethods.js';
 
 export function createCsrfMiddleware(sessions) {
     return (req, res, next) => {
-        // Management-scoped API tokens authenticate writes without a browser session,
-        // so they carry no CSRF token. Read-only tokens never reach a write.
+        // Federation sessions authenticate writes without a browser session,
+        // so they carry no CSRF token. Read-only API tokens never reach a write.
         if (isSafeMethod(req.method) || req.apiToken || sessions.verifyCsrfToken(req)) {
             return next();
         }

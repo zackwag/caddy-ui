@@ -1,12 +1,6 @@
 import { Router } from 'express';
-import { AppError } from '../AppError.js';
-import { changeResultFields, readSiteEnv, saveCaddyfileChange } from '../caddyfileChange.js';
-import { extractSiteBlock, replaceSiteBlock } from '../caddyfileSites.js';
-import { getBackendUrl } from '../dockerDiscovery.js';
-import logger from '../logger.js';
-import {
-    buildMaintenanceBlock, clearMaintenance, getMaintenanceState, isInMaintenance, isMaintenanceBlock, setMaintenance,
-} from '../maintenance.js';
+import { changeResultFields } from '../caddyfileChange.js';
+import { disableMaintenance, enableMaintenance, getMaintenanceState } from '../maintenance.js';
 
 const router = Router();
 
@@ -16,42 +10,13 @@ router.get('/maintenance', async (req, res) => {
 
 router.post('/caddyfile/:domain/maintenance', async (req, res) => {
     const { domain } = req.params;
-    let block;
-    const result = await saveCaddyfileChange(req.instance, async previous => {
-        if (isInMaintenance(req.instance.id, domain)) {
-            throw new AppError('CONFLICT');
-        }
-        const env = await readSiteEnv(req.instance);
-        block = extractSiteBlock(previous, domain, env);
-        if (!block) {
-            throw new AppError('NOT_FOUND');
-        }
-        if (isMaintenanceBlock(block)) {
-            throw new AppError('CONFLICT');
-        }
-        const backendUrl = await getBackendUrl();
-        if (!backendUrl) {
-            throw new AppError('BACKEND_URL_UNKNOWN');
-        }
-        return replaceSiteBlock(previous, domain, buildMaintenanceBlock(block, backendUrl), env);
-    }, { actor: req.actor, action: 'maintenance.enable', onApplied: () => setMaintenance(req.instance.id, domain, block) });
-
-    logger.info('Maintenance mode enabled', { domain });
+    const result = await enableMaintenance(req.instance, domain, req.actor);
     res.json({ ok: true, domain, ...changeResultFields(result) });
 });
 
 router.delete('/caddyfile/:domain/maintenance', async (req, res) => {
     const { domain } = req.params;
-    const result = await saveCaddyfileChange(req.instance, async previous => {
-        if (!isInMaintenance(req.instance.id, domain)) {
-            throw new AppError('NOT_FOUND');
-        }
-        const env = await readSiteEnv(req.instance);
-        const { originalContent } = getMaintenanceState(req.instance.id)[domain];
-        return replaceSiteBlock(previous, domain, originalContent, env);
-    }, { actor: req.actor, action: 'maintenance.disable', onApplied: () => clearMaintenance(req.instance.id, domain) });
-
-    logger.info('Maintenance mode disabled', { domain });
+    const result = await disableMaintenance(req.instance, domain, req.actor);
     res.json({ ok: true, domain, ...changeResultFields(result) });
 });
 

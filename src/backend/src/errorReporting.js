@@ -3,32 +3,6 @@ import logger from './logger.js';
 import { AppError, errorChain, publicError } from './AppError.js';
 import { ERROR_REGISTRY, errorDefinition } from './errorRegistry.js';
 
-// The code for a failure whose handler didn't name one.
-function codeForStatus(status) {
-    if (status === 429) {
-        return 'RATE_LIMITED';
-    }
-    if (status === 401) {
-        return 'UNAUTHORIZED';
-    }
-    if (status === 403) {
-        return 'FORBIDDEN';
-    }
-    if (status === 400 || status === 422) {
-        return 'VALIDATION_FAILED';
-    }
-    if (status === 404) {
-        return 'NOT_FOUND';
-    }
-    if (status === 409) {
-        return 'CONFLICT';
-    }
-    if (status === 502 || status === 503 || status === 504) {
-        return 'UPSTREAM_UNAVAILABLE';
-    }
-    return 'REQUEST_FAILED';
-}
-
 // Attaches the failure behind a response, so it's logged with its causes and
 // counts as a failure whatever the HTTP status.
 function attachError(res, error) {
@@ -96,7 +70,8 @@ export function diagnosticMiddleware(req, res, next) {
         if (!failed && !hasWarning) {
             return originalJson(body);
         }
-        const code = body.code || body.warningCode || codeForStatus(res.statusCode);
+        // Only the rate limiters and unhandled errors respond without a code.
+        const code = body.code || body.warningCode || (res.statusCode === 429 ? 'RATE_LIMITED' : 'REQUEST_FAILED');
         const detail = details(body);
         const log = {
             requestId, code, method: req.method, path,

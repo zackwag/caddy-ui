@@ -20,11 +20,11 @@ Backend package tests cover helpers and HTTP contracts using isolated servers or
 ### Request pipeline (`src/backend/src/index.js`)
 
 Order matters. Rate limit on `/api`, then these stages:
-1. `/api/auth/*` and `GET /api/version`: public.
-2. `/api/instances`, `/api/settings`, `/api/custom-themes`, `/api/logs/app`: a session only (`sessionMiddleware`, so no API token reaches them). **No instance middleware**, because these must work when zero instances exist.
+1. `/api/auth/*`, `GET /api/version` and `/api/languages`, and the federation session endpoints: public.
+2. Application-wide routes (`/api/instances`, `/api/settings`, `/api/custom-themes`, `/api/notifications`, `/api/audit`, `/api/federation`, `/api/server-names/all`, `/api/logs/app`): a session only (`sessionMiddleware`, so no API token reaches them). **No instance middleware**, because these must work when zero instances exist.
 3. `instanceMiddleware` on everything else. It resolves `X-Instance-Id`, or `?instance=` for requests a browser makes without headers (event streams, downloads), (defaulting to `'default'`, then falling back to the first instance) into `req.instance`, an `instances.js` instance: `{ id, name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName }`, validated and normalized when instances are loaded or saved, so requests and background work see the same form. It throws `NO_INSTANCES` (503) when none are configured, and the frontend uses that to redirect to the Instances page.
 4. `GET /api/metrics` and `/api/metrics/raw`: auth is skipped when `CADDY_UI_PUBLIC_METRICS=true`. That policy lives only in `index.js`.
-5. `authMiddleware`, then the feature routers. It attaches `req.actor`, which history and the audit log record.
+5. `authMiddleware`, then `federationMiddleware`, which proxies a remote instance's requests to its own backend, then the feature routers. It attaches `req.actor`, which history and the audit log record.
 
 Routes throw rather than respond to failures: `errorReporting.js` `errorHandler` turns an `AppError` into its registered status and public fields, and anything else into a 500. A response is a failure when it carries an `AppError` (`sendAppError`, or `sendFailure` for the few endpoints that report one in a 200), so diagnostics log it with its causes. Administrative actions that don't change the Caddyfile go through `auditLog.js` `audited(req, event, operation)`.
 
@@ -47,9 +47,9 @@ New code that touches Caddy's files or runs `caddy` should go through these help
 
 Every change to an instance's Caddyfile goes through `caddyfileChange.js` (`saveCaddyfileChange`, or `queueCaddyfileChange` when the change depends on state read inside the instance's queue). `caddyfileRuntime.js` asks Caddy to validate, format, load and adapt, through the admin API first and then the instance's `caddy` binary. The editor's save (`routes/caddyfile.js` `PUT /`) runs these steps in order:
 1. Validate. Tries `POST /adapt` on the admin API first, then falls back to `caddy adapt` on a temp file written *next to* the real Caddyfile so relative `import`s resolve. It rethrows the admin error when the binary can't run at all.
-2. Snapshot the current file into `HISTORY_PATH` (per-instance subdirectory for non-default instances, 20 kept).
-3. `caddy fmt` (optional). Its failure is non-fatal inside `fmtCaddyfile`.
-4. `caddyfileSort.js` `sortCaddyfile` (optional).
+2. `caddy fmt` (optional). Its failure is non-fatal inside `fmtCaddyfile`.
+3. `caddyfileSort.js` `sortCaddyfile` (optional).
+4. Snapshot the current file into `HISTORY_PATH` (per-instance subdirectory for non-default instances, 20 kept). `saveCaddyfileChange` owns this step and the rest.
 5. Write the file.
 6. Reload via `caddyLoad`, falling back to `caddy reload`, then read both the file and the running config back (`configVerification.js`).
 7. **Roll back the file if the reload fails**, unless it was a force save (`?validate=false`).

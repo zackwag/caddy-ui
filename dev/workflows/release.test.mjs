@@ -30,8 +30,8 @@ test('both release images are scheduled without path detection and share version
         assert.equal(job.with.version, '${{ needs.release-info.outputs.version }}');
     }
     const { tags } = jobs['docker-backend'].with;
-    assert.equal(tags, jobs['docker-frontend'].with.tags);
     assert.match(tags, /value=\$\{\{ needs.release-info.outputs.version \}\}/);
+    assert.match(tags, /major_minor \}\},enable=\$\{\{ needs.release-info.outputs.version != needs.release-info.outputs.major_minor \}\}/);
     assert.match(tags, /value=latest,enable=\$\{\{ github.event_name == 'push' \}\}/);
     for (const name of ['dockerhub-docs', 'release-notes']) {
         assert.deepEqual(jobs[name].needs, ['docker-backend', 'docker-frontend']);

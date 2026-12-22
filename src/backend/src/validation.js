@@ -2,6 +2,15 @@ import { resolve } from 'path';
 
 const ALLOWED_PATH_PREFIXES = ['/etc/', '/var/', '/data/', '/opt/', '/tmp/', '/home/'];
 
+// Without a regex: /\/+$/ backtracks on a long run of slashes in an entered URL.
+export function withoutTrailingSlashes(value) {
+    let end = value.length;
+    while (end > 0 && value[end - 1] === '/') {
+        end--;
+    }
+    return value.slice(0, end);
+}
+
 export function validateUrl(url) {
     let parsed;
     try {
@@ -14,7 +23,7 @@ export function validateUrl(url) {
     }
     // URL.href always ends a bare origin with "/", and callers append paths
     // like "/config/" -- drop it so requests don't go to "//config/"
-    return parsed.href.replace(/\/+$/, '');
+    return withoutTrailingSlashes(parsed.href);
 }
 
 export function validatePath(p) {

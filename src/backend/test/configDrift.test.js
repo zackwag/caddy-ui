@@ -434,7 +434,6 @@ describe('scoped route expectations', () => {
         await routeChange(options);
         await checkAllInstances();
         await checkAllInstances();
-        expect(announced).toHaveLength(0);
         expect(announced).toEqual([]);
     });
 

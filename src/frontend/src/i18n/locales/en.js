@@ -106,7 +106,6 @@ export default {
         remoteUnavailable: 'The remote caddy/ui backend could not be reached.',
         remoteAuthFailed: 'The remote caddy/ui refused this request.',
         remoteSignInRequired: 'Sign in to the remote caddy/ui to manage this instance.',
-        remoteRequestFailed: 'The request to the remote caddy/ui backend failed.',
         remoteLoop: 'A remote instance must point to another caddy/ui backend, at an instance that is local there.',
         federationClientNotAllowed: 'This caddy/ui does not trust that central caddy/ui. Add its URL to CADDY_UI_FEDERATION_CENTRALS here.',
         federationCodeInvalid: 'The sign-in code is invalid or has expired. Start the sign-in again.',

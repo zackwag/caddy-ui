@@ -34,13 +34,15 @@ function checkedName(value, field) {
     return name;
 }
 
+// What a person can set on an instance: every field of normalizeInstance but the id.
+export const INSTANCE_FIELDS = ['name', 'adminUrl', 'configPath', 'logPath', 'logSource', 'dataPath', 'containerName', 'serverName', 'envPath', 'backendUrl', 'remoteInstanceId'];
+
 // The only form of an instance the rest of the backend sees: every field
 // present, paths resolved and the admin URL normalized, so requests and
-// background work key per-instance state the same way. Omitted and
-// blank fields take INSTANCE_DEFAULTS, except that a blank container name is
-// local mode, which has no
-// container output and so always reads its log file. Throws
-// VALIDATION_FAILED naming the field that isn't safe.
+// background work key per-instance state the same way. Omitted and blank
+// fields take INSTANCE_DEFAULTS, except that a blank container name is local
+// mode, which has no container output and so always reads its log file.
+// Throws VALIDATION_FAILED naming the field that isn't safe.
 function normalizeInstance(instance) {
     if (!instance || typeof instance !== 'object' || Array.isArray(instance)) {
         throw invalidField('id');

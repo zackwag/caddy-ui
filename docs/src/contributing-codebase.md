@@ -77,9 +77,8 @@ npm run test:workflows
 ```
 
 Backend tests use Vitest for helpers and HTTP contracts. Frontend tests cover
-component contracts, API/error behavior, localization and playground logic. The
-playground tests currently remain under `src/frontend/test/` and require the dev
-package; moving them to their owning module is a separate follow-up.
+component contracts, API/error behavior and localization. Playground tests live in
+`dev/playground/test/` and require the dev package.
 
 Shared dev lint borrows backend ESLint and frontend rule configuration, so both
 application packages must be installed. It covers harness, integration, browser

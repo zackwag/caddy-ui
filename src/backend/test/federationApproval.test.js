@@ -93,6 +93,14 @@ describe('federation approval on the remote backend', () => {
         expect(actor).toMatchObject({ type: 'user', name: 'administrator' });
     });
 
+    it('records an approval refused for its challenge as a failure', async () => {
+        const f = await signedIn();
+        const refused = await f.client.request('/federation/codes', { method: 'POST', body: { client: CENTRAL, instance: 'default', challenge: 'short' } });
+        expect(refused.status).toBe(400);
+        const { listAuditEvents } = await import('../src/auditLog.js');
+        expect(listAuditEvents(() => null)[0]).toMatchObject({ action: 'federation.approve', outcome: 'failure' });
+    });
+
     it('redeems each code once and only with its verifier', async () => {
         const f = await signedIn();
         const { verifier, challenge } = pkce();

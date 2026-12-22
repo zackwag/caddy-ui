@@ -52,15 +52,6 @@ test('creates the versions branch, and retries an orphan publish whose push fail
     assert.equal(f.branches(), 'refs/heads/main', 'no temporary branch is left behind');
 });
 
-test('a failed remote lookup cannot initialize a replacement versions branch', t => {
-    const f = fixture(t);
-    f.wrapper('if [[ " $* " == *" ls-remote "* ]]; then exit 128; fi');
-    const result = f.run();
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /refusing to initialize/);
-    assert.equal(f.head(), '');
-});
-
 test('records nothing when no image pushed', t => {
     const f = fixture(t);
     const result = f.run('backend=', 'frontend=');

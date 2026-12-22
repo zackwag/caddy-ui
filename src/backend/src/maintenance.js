@@ -1,9 +1,11 @@
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { join } from 'path';
+import { AppError } from './AppError.js';
 import { caddyfileChildren } from './caddyfileBlocks.js';
-import { readSites } from './caddyfileChange.js';
-import { extractSiteBlock } from './caddyfileSites.js';
+import { readSiteEnv, readSites, saveCaddyfileChange } from './caddyfileChange.js';
+import { extractSiteBlock, replaceSiteBlock } from './caddyfileSites.js';
 import { createClaims } from './claims.js';
+import { getBackendUrl } from './dockerDiscovery.js';
 import { getInstances } from './instances.js';
 import { createJsonStore } from './jsonFile.js';
 import logger from './logger.js';
@@ -249,4 +251,38 @@ export function buildMaintenanceBlock(originalBlock, backendUrl) {
 
     kept = kept.replace(/\n{3,}/g, '\n\n').trim();
     return [header.trimEnd(), ...(kept ? [kept] : []), directives].join('\n');
+}
+
+// Swaps a site's block for the maintenance page, keeping the original to restore.
+export function enableMaintenance(instance, domain, actor) {
+    let block;
+    return saveCaddyfileChange(instance, async previous => {
+        if (isInMaintenance(instance.id, domain)) {
+            throw new AppError('CONFLICT');
+        }
+        const env = await readSiteEnv(instance);
+        block = extractSiteBlock(previous, domain, env);
+        if (!block) {
+            throw new AppError('NOT_FOUND');
+        }
+        if (isMaintenanceBlock(block)) {
+            throw new AppError('CONFLICT');
+        }
+        const backendUrl = await getBackendUrl();
+        if (!backendUrl) {
+            throw new AppError('BACKEND_URL_UNKNOWN');
+        }
+        return replaceSiteBlock(previous, domain, buildMaintenanceBlock(block, backendUrl), env);
+    }, { actor, action: 'maintenance.enable', onApplied: () => setMaintenance(instance.id, domain, block) });
+}
+
+export function disableMaintenance(instance, domain, actor) {
+    return saveCaddyfileChange(instance, async previous => {
+        if (!isInMaintenance(instance.id, domain)) {
+            throw new AppError('NOT_FOUND');
+        }
+        const env = await readSiteEnv(instance);
+        const { originalContent } = getMaintenanceState(instance.id)[domain];
+        return replaceSiteBlock(previous, domain, originalContent, env);
+    }, { actor, action: 'maintenance.disable', onApplied: () => clearMaintenance(instance.id, domain) });
 }

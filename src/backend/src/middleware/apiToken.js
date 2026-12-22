@@ -3,7 +3,7 @@ import { apiTokenScope } from '../apiTokenPolicy.js';
 import { DEFAULT_INSTANCE_ID, findInstance } from '../instances.js';
 
 // A federation session, approved on this backend's own page, acts for the
-// administrator on one instance with the same reach as a management token.
+// administrator on every route of one instance.
 function federationToken(session) {
     return session && { id: session.id, name: session.client, scopes: ['management'], instanceIds: [session.instanceId], federation: { client: session.client } };
 }

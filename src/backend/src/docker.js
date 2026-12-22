@@ -166,9 +166,8 @@ function execAndCollect(cmd, args, input) {
         proc.on('error', err => {
             reject(Object.assign(err, { stdout, stderr: err.message, code: null }));
         });
-        if (input) {
-            proc.stdin.write(input);
-            proc.stdin.end();
+        if (input !== undefined) {
+            proc.stdin.end(input);
         }
     });
 }

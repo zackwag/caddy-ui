@@ -7,12 +7,7 @@ import { asAppError } from '../AppError.js';
 const router = Router();
 
 router.get('/', async (req, res) => {
-    let certs;
-    try {
-        certs = await listCertificates(req.instance);
-    } catch (err) {
-        throw asAppError(err, 'CERTIFICATE_READ_FAILED', { instanceId: req.instance.id });
-    }
+    const certs = await listCertificates(req.instance);
     logger.info(`TLS certs listed`, { count: certs.length });
     res.json(certs);
 });

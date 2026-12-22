@@ -23,9 +23,11 @@ const tagValues = tags => tags.trim().split(/\r?\n/).map(tag =>
     tag.split(',').map(field => field.trim()).find(field => field.startsWith('value='))?.slice('value='.length));
 
 test('image builds refresh base images, isolate layer caches by channel and push only the tags they are given', () => {
-    const { steps } = workflow('image').jobs.build;
+    const { on, jobs } = workflow('image');
+    const { steps, outputs } = jobs.build;
     const [build, ...others] = steps.filter(step => step.uses?.startsWith('docker/build-push-action@')).map(step => step.with);
     assert.deepEqual(others, []);
+    assert.equal(build.push, true);
     assert.equal(build.pull, true, 'resolves current base images, including intermediate and COPY stages');
     assert.notEqual(String(build['no-cache']).toLowerCase(), 'true', 'ordinary cached layers remain usable');
     assert.deepEqual(build.platforms.split(','), ['linux/amd64', 'linux/arm64']);
@@ -39,6 +41,11 @@ test('image builds refresh base images, isolate layer caches by channel and push
     assert(!metadata[0].with.flavor || metadata[0].with.flavor.trim() === 'latest=false', 'no implicit latest alias');
     assert.equal(build.tags, '${{ steps.meta.outputs.tags }}');
     assert.equal(build['build-args'].trim(), 'APP_VERSION=${{ steps.source.outputs.version }}');
+    // The caller's ref and version reach the build, and the version it was built with goes back
+    assert.equal(steps.find(step => step.uses?.startsWith('actions/checkout@')).with.ref, '${{ inputs.ref }}');
+    assert.equal(steps.find(step => step.id === 'source').env.VERSION, '${{ inputs.version }}');
+    assert.equal(outputs.version, '${{ steps.source.outputs.version }}');
+    assert.equal(on.workflow_call.outputs.version.value, '${{ jobs.build.outputs.version }}');
 });
 
 for (const [name, channel] of [['release', 'stable'], ['edge', 'edge'], ['beta', 'beta']]) {
@@ -46,6 +53,7 @@ for (const [name, channel] of [['release', 'stable'], ['edge', 'edge'], ['beta',
         const document = workflow(name);
         const images = published(document);
         assert.deepEqual(Object.keys(images), ['docker-backend', 'docker-frontend']);
+        assert.deepEqual({ ...images['docker-backend'], component: 'frontend' }, images['docker-frontend'], 'both images build from the same source');
         for (const [job, { component, channel: imageChannel, tags }] of Object.entries(images)) {
             assert.equal(job, 'docker-' + component);
             assert.equal(imageChannel, channel);

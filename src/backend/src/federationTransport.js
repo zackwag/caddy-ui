@@ -1,6 +1,7 @@
 import { randomBytes } from 'crypto';
 import { AppError } from './AppError.js';
 import { resolveOutboundDestination } from './outboundDestination.js';
+import { withoutTrailingSlashes } from './validation.js';
 
 export const FEDERATION_TIMEOUT_MS = 10_000;
 
@@ -8,15 +9,6 @@ export const FEDERATION_TIMEOUT_MS = 10_000;
 // one that comes back to it (a loop) or arrives already federated (a chain).
 export const FEDERATION_HEADER = 'X-Caddy-UI-Federation';
 export const BACKEND_ID = randomBytes(16).toString('hex');
-
-// Without a regex: /\/+$/ backtracks on a long run of slashes in an entered URL.
-function withoutTrailingSlashes(value) {
-    let end = value.length;
-    while (end > 0 && value[end - 1] === '/') {
-        end--;
-    }
-    return value.slice(0, end);
-}
 
 export async function checkBackendDestination(backendUrl) {
     try {

@@ -152,7 +152,8 @@ export function hideInstance({ instance, httpUrl }, host) {
         [encodeURIComponent(instance.adminUrl), encodeURIComponent(`http://${host}:2019`)],
         [instance.adminUrl, `http://${host}:2019`],
         [new URL(instance.adminUrl).host, `${host}:2019`],
-        ...(httpUrl ? [[httpUrl, `http://${host}:80`], [new URL(httpUrl).host, `${host}:80`]] : []),
+        [httpUrl, `http://${host}:80`],
+        [new URL(httpUrl).host, `${host}:80`],
         [instance.containerName, host.replace(/^caddy-/, 'caddy-ui-dev-')],
     ];
 }

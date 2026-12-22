@@ -60,10 +60,13 @@ export function createFederationRouter(federation, remotes) {
     router.post('/codes', async (req, res) => {
         const { client, instance } = requestedAccess(federation, req.body ?? {});
         const code = await audited(req, { action: 'federation.approve', instanceId: instance.id, instanceName: instance.name, details: { client } },
-            async () => federation.issueCode({ client, instanceId: instance.id, challenge: req.body.challenge }));
-        if (!code) {
-            throw new AppError('VALIDATION_FAILED', { context: { field: 'challenge' } });
-        }
+            async () => {
+                const issued = federation.issueCode({ client, instanceId: instance.id, challenge: req.body.challenge });
+                if (!issued) {
+                    throw new AppError('VALIDATION_FAILED', { context: { field: 'challenge' } });
+                }
+                return issued;
+            });
         res.json({ code });
     });
 
