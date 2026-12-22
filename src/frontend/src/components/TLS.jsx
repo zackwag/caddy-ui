@@ -112,7 +112,7 @@ export default function TLS({ toast, confirm }) {
                         </div>
                         <div className="flex-col-sm">
                             {[
-                                { os: "iOS / iPadOS", instruction: t("tls.iosInstruction") },
+                                { os: "iOS / iPadOS", instruction: <>{t("tls.iosInstruction")}<br />{t("tls.iosTrustInstruction")}</> },
                                 { os: "macOS", instruction: t("tls.macosInstruction") },
                                 { os: "Android", instruction: t("tls.androidInstruction") },
                                 { os: "Windows", instruction: t("tls.windowsInstruction") },

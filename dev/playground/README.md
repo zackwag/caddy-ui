@@ -315,7 +315,7 @@ It also edits and resets every one of the 43 observability keys, checks interpol
 local route-check toggles, log-form state retention and reset, search results, and blocked
 Metrics/Logs configuration writes.
 
-It also edits and resets all 33 TLS/sidebar keys, checks TLS filter refresh and version
+It also edits and resets all 34 TLS/sidebar keys, checks TLS filter refresh and version
 interpolation, and verifies bounded sidebar frames and blocked root CA downloads.
 It also edits and resets all 31 route/history keys, checks retained form/column state, blocked
 route creation, search interpolation and clearing, all four history ranges, and clock isolation.

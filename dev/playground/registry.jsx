@@ -62,7 +62,7 @@ const logKeys = ['logs.caddySource', 'logs.configuration', 'logs.logging', 'logs
 
 const tlsKeys = ['tls.total', 'tls.managedCerts', 'tls.valid', 'tls.healthy', 'tls.expiring',
     'tls.within14Days', 'tls.expired', 'tls.needsRenewal', 'tls.rootCaCertificate', 'tls.rootCaHint',
-    'tls.iosInstruction', 'tls.macosInstruction', 'tls.androidInstruction', 'tls.windowsInstruction',
+    'tls.iosInstruction', 'tls.iosTrustInstruction', 'tls.macosInstruction', 'tls.androidInstruction', 'tls.windowsInstruction',
     'tls.downloadRootCa', 'tls.certificates', 'tls.noCertificates', 'common.refresh'];
 const sidebarKeys = ['sidebar.serverManager', 'sidebar.refreshStatus', 'sidebar.signOut',
     'sidebar.backendVersion', 'sidebar.versionDetails', 'sidebar.nav.dashboard', 'sidebar.nav.caddyfile',

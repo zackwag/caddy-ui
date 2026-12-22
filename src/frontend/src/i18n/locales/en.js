@@ -443,6 +443,7 @@ export default {
         rootCaCertificate: 'Root CA Certificate',
         rootCaHint: "Install this on your devices to trust internal TLD domains (e.g. <tld>.internal</tld>, <tld>.home</tld>) served by Caddy's built-in CA. Required after a fresh Caddy install or server rebuild.",
         iosInstruction: 'Open the file → Settings → Profile Downloaded → Install',
+        iosTrustInstruction: 'Then Settings → General → About → Certificate Trust Settings → turn on full trust for the Caddy root',
         macosInstruction: 'Open Keychain Access → drag in cert → set to Always Trust',
         androidInstruction: 'Settings → Security → Install from storage',
         windowsInstruction: 'Double-click cert → Install Certificate → Trusted Root CAs',
