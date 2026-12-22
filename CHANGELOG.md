@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.12.0](https://github.com/zackwag/caddy-ui/compare/v3.11.6...v3.12.0) (2026-12-22)
+
+
+### Features
+
+* federation — manage Caddy instances across multiple hosts ([#664](https://github.com/zackwag/caddy-ui/issues/664)) ([7d96c9a](https://github.com/zackwag/caddy-ui/commit/7d96c9ab718447b5cd6af185f73281982383e2ea))
+* **logs:** read container output as a log source ([#662](https://github.com/zackwag/caddy-ui/issues/662)) ([9b273b9](https://github.com/zackwag/caddy-ui/commit/9b273b94b682868e8e5405eae5c560a93a2238b7))
+
 ## [3.11.6](https://github.com/zackwag/caddy-ui/compare/v3.11.5...v3.11.6) (2026-12-16)
 
 
