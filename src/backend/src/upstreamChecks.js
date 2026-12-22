@@ -2,12 +2,13 @@ import { createConnection } from 'net';
 import { caddyUpstreamPool } from './caddy.js';
 import logger from './logger.js';
 import { readCaddyMetrics } from './caddyMetrics.js';
+import { extractUpstreamTargets, getHost, listServerRoutes } from './routeConfig.js';
 
 const TCP_TIMEOUT_MS = 3000;
+export const UPSTREAM_CHECK_INTERVAL_MS = 30_000;
 const GAUGE_GAP_MS = 15_000;
-// Keep the 30s term in sync with PROBES.upstream.intervalMs in monitoring.js.
-// This lets a sample from the previous monitor round bridge one reload.
-const MAX_SAMPLE_AGE_MS = 30_000 + GAUGE_GAP_MS;
+// Lets a sample from the previous monitor round bridge one reload
+const MAX_SAMPLE_AGE_MS = UPSTREAM_CHECK_INTERVAL_MS + GAUGE_GAP_MS;
 const lastActiveSamples = new Map();
 
 // Admin APIs whose upstream pool couldn't be read on the last check, so the
@@ -17,40 +18,6 @@ const poolReadFailures = new Set();
 // Upstreams whose last dial failed, as `${adminUrl} ${dial}`, so a failure
 // and its recovery are each logged once.
 const dialFailures = new Set();
-
-// Caddy only counts failures (`fails` in /reverse_proxy/upstreams) when the
-// handler has passive health checks with a non-zero fail_duration. Without
-// that the count stays 0 forever, so the pool can't vouch for an upstream.
-function passivePolicy(handler) {
-    const passive = handler.health_checks?.passive;
-    if (!passive?.fail_duration || /^0[a-zµ]*$/i.test(String(passive.fail_duration))) {
-        return null;
-    }
-    return { maxFails: passive.max_fails || 1 };
-}
-
-export function extractUpstreamTargets(route) {
-    const results = [];
-    function walk(handles) {
-        for (const h of handles || []) {
-            if (h.handler === 'reverse_proxy' && h.upstreams) {
-                const passive = passivePolicy(h);
-                for (const u of h.upstreams) {
-                    if (u.dial) {
-                        results.push({ dial: u.dial, passive });
-                    }
-                }
-            }
-            if (h.routes) {
-                for (const r of h.routes) {
-                    walk(r.handle);
-                }
-            }
-        }
-    }
-    walk(route.handle);
-    return results;
-}
 
 // The gauge is keyed by dial address only. A second handler can publish a
 // different value for that address, even if it lives in an error route that
@@ -137,15 +104,6 @@ export function isUpstreamOnline(healthy, passive, poolEntry) {
     return !(passive && poolEntry && poolEntry.fails >= passive.maxFails);
 }
 
-// The hosts a route matches: its first host matcher's, or none.
-export function getHosts(route) {
-    return route.match?.find(m => m.host)?.host || [];
-}
-
-export function getHost(route) {
-    return getHosts(route)[0] || null;
-}
-
 // checkInstanceUpstreams returns one result per route, so an upstream shared
 // by several routes shows up more than once. Collapses them to one result per
 // upstream, online only if every route's check agreed, labeled with the
@@ -207,14 +165,12 @@ function logDialTransition(adminUrl, upstream, failure) {
 // result across callers.
 export async function checkInstanceUpstreams(adminUrl, servers) {
     const checks = [];
-    for (const [serverName, server] of Object.entries(servers || {})) {
-        for (const route of server.routes || []) {
-            const domain = getHost(route);
-            for (const { dial: upstream, passive } of extractUpstreamTargets(route)) {
-                const [host, port] = upstream.split(':');
-                if (host && port) {
-                    checks.push({ domain, upstream, host, port, server: serverName, passive });
-                }
+    for (const { serverName, route } of listServerRoutes(servers)) {
+        const domain = getHost(route);
+        for (const { dial: upstream, passive } of extractUpstreamTargets(route)) {
+            const [host, port] = upstream.split(':');
+            if (host && port) {
+                checks.push({ domain, upstream, host, port, server: serverName, passive });
             }
         }
     }

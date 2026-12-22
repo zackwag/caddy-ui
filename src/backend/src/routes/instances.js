@@ -2,12 +2,13 @@ import { Router } from 'express';
 import { caddyGet, isCaddyOnline } from '../caddy.js';
 import { discoverCaddyContainers } from '../dockerDiscovery.js';
 import { audited } from '../auditLog.js';
-import { addInstance, findInstance, generateId, getInstances, getLocalInstances, isRemoteInstance, removeInstance, serverIdsFromConfig, updateInstance } from '../instances.js';
+import { addInstance, findInstance, generateId, getInstances, getLocalInstances, isRemoteInstance, removeInstance, updateInstance } from '../instances.js';
 import { browserSessionId } from '../middleware/auth.js';
 import { remoteSessions } from '../remoteSessions.js';
 import { checkBackendDestination, federationFetch } from '../federationTransport.js';
 import { AppError, asAppError } from '../AppError.js';
 import { validateUrl } from '../validation.js';
+import { serverIdsFromConfig } from '../routeConfig.js';
 
 const router = Router();
 

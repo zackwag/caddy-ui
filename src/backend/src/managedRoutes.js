@@ -7,7 +7,7 @@ import { routeExpectation } from './configExpectation.js';
 import { verifyLiveObject, verifyLiveObjectRemoved } from './configVerification.js';
 import logger from './logger.js';
 import { buildReverseProxyRoute, buildSiteBlock } from './reverseProxyRoute.js';
-import { getHost } from './upstreamChecks.js';
+import { getHost } from './routeConfig.js';
 
 // Changes to an instance's routes: Caddyfile site blocks, and UI-managed
 // routes (ones with an @id), which change both the running config and the

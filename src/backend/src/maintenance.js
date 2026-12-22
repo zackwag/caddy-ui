@@ -2,9 +2,9 @@ import { mkdir, readFile, writeFile } from 'fs/promises';
 import { join } from 'path';
 import { caddyfileChildren } from './caddyfileBlocks.js';
 import { readSites } from './caddyfileChange.js';
-import { createClaimReads } from './claimReads.js';
 import { extractSiteBlock } from './caddyfileSites.js';
-import { getInstances, getLocalInstances, instancesComplete } from './instances.js';
+import { createClaims } from './claims.js';
+import { getInstances } from './instances.js';
 import { createJsonStore } from './jsonFile.js';
 import logger from './logger.js';
 
@@ -175,50 +175,17 @@ export function hasUnassignedMaintenance() {
     return store.get().unassigned.length > 0;
 }
 
-// Each instance's Caddyfile and the env its sites resolve from; null when they
-// can't be read. Whether a site serves the maintenance page is the only
-// evidence used to assign saved state whose owner isn't recorded.
-const reads = createClaimReads(async instance => {
-    try {
-        return await readSites(instance);
-    } catch {
-        return null;
-    }
+// Whether a site serves the maintenance page is the only evidence used to
+// assign saved state.
+export const { claim: claimSavedMaintenance, retry: retrySavedMaintenanceClaim } = createClaims({
+    pending: hasUnassignedMaintenance,
+    read: readSites,
+    assign: (instances, sites) => claimUnassignedMaintenance(instances, async (instance, domain) => {
+        const read = sites[instances.indexOf(instance)];
+        return read ? isMaintenanceBlock(extractSiteBlock(read.caddyfile, domain, read.env)) : null;
+    }),
+    failureMessage: 'Could not assign saved maintenance state',
 });
-let claimsRunning = 0;
-
-// Run at startup and whenever an instance is saved, since either can make an
-// owner provable. Nothing is assigned on behalf of an instance that couldn't
-// be read: retrySavedMaintenanceClaim tries again on its next monitor round.
-// Entries that were read and match nothing aren't retried.
-export async function claimSavedMaintenance({ onlyFailed = false } = {}) {
-    claimsRunning++;
-    try {
-        // An ignored instances entry could be the owner
-        if (!hasUnassignedMaintenance() || !instancesComplete()) {
-            reads.clear();
-            return;
-        }
-        const instances = getLocalInstances();
-        const sites = await reads.readAll(instances, { onlyFailed });
-        await claimUnassignedMaintenance(instances, async (instance, domain) => {
-            const read = sites[instances.indexOf(instance)];
-            return read ? isMaintenanceBlock(extractSiteBlock(read.caddyfile, domain, read.env)) : null;
-        });
-    } catch (err) {
-        logger.warn('Could not assign saved maintenance state', { error: err.message });
-    } finally {
-        claimsRunning--;
-    }
-}
-
-// Called after an instance's monitor round: repeats the claim if that
-// instance couldn't be read last time, re-reading only the ones that failed.
-export function retrySavedMaintenanceClaim(instanceId) {
-    if (reads.failed(instanceId) && !claimsRunning) {
-        return claimSavedMaintenance({ onlyFailed: true });
-    }
-}
 
 export async function getMaintenancePage() {
     const filePath = join(WWW_PATH, MAINTENANCE_HTML);
@@ -255,11 +222,12 @@ const INFRA_DIRECTIVES = new Set([
 ]);
 
 export function buildMaintenanceBlock(originalBlock, backendUrl) {
+    const directives = `    rewrite * /public/responses/maintenance\n    reverse_proxy ${backendUrl}\n}`;
     let entry;
     try { [entry] = caddyfileChildren(originalBlock); } catch { /* fallback below */ }
     if (!entry?.block) {
         const addr = originalBlock.trim().replace(/\s*\{[\s\S]*/, '');
-        return `${addr} {\n    rewrite * /public/responses/maintenance\n    reverse_proxy ${backendUrl}\n}`;
+        return `${addr} {\n${directives}`;
     }
     const header = originalBlock.slice(0, entry.block.start + 1);
     const inner = entry.block.inner;
@@ -280,7 +248,5 @@ export function buildMaintenanceBlock(originalBlock, backendUrl) {
     } catch { /* parse failure: keep inner as-is, maintenance directives still get appended */ }
 
     kept = kept.replace(/\n{3,}/g, '\n\n').trim();
-    return kept
-        ? `${header.trimEnd()}\n${kept}\n    rewrite * /public/responses/maintenance\n    reverse_proxy ${backendUrl}\n}`
-        : `${header.trimEnd()}\n    rewrite * /public/responses/maintenance\n    reverse_proxy ${backendUrl}\n}`;
+    return [header.trimEnd(), ...(kept ? [kept] : []), directives].join('\n');
 }

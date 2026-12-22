@@ -87,7 +87,7 @@ describe('isValidManifest', () => {
 
 describe('getUpdateInfo', () => {
     it('returns null before any manifest has loaded', () => {
-        expect(getUpdateInfo({ backend: '2.14.0', frontend: '2.14.0' })).toBeNull();
+        expect(getUpdateInfo('2.14.0')).toBeNull();
     });
 });
 

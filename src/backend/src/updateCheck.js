@@ -10,7 +10,7 @@ const REFRESH_INTERVAL_MS = 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 10_000;
 
 const ENABLED = process.env.CADDY_UI_UPDATE_CHECK !== 'false';
-const APP_VERSION = process.env.APP_VERSION || 'dev';
+export const APP_VERSION = process.env.APP_VERSION || 'dev';
 const MANIFEST_URL = process.env.CADDY_UI_UPDATE_CHECK_URL || DEFAULT_URL;
 
 let manifest = null;
@@ -72,13 +72,13 @@ export function isValidManifest(data) {
 
 // Update info for GET /api/version: null when the check is disabled or no
 // manifest has loaded, so the sidebar simply shows nothing.
-export function getUpdateInfo({ backend, frontend }) {
+export function getUpdateInfo(frontendVersion) {
     if (!manifest) {
         return null;
     }
     return {
-        backend: availableUpdate(manifest, 'backend', backend),
-        frontend: availableUpdate(manifest, 'frontend', frontend),
+        backend: availableUpdate(manifest, 'backend', APP_VERSION),
+        frontend: availableUpdate(manifest, 'frontend', frontendVersion),
     };
 }
 
@@ -109,7 +109,7 @@ export function updateNotification(info, running) {
 
 export function getUpdateNotification() {
     const running = { backend: APP_VERSION, frontend: lastFrontendVersion };
-    return updateNotification(getUpdateInfo(running), running);
+    return updateNotification(getUpdateInfo(lastFrontendVersion), running);
 }
 
 async function refresh() {

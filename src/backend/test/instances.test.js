@@ -1,6 +1,7 @@
 import { rm, writeFile } from 'node:fs/promises';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { serverIdsFromConfig, isRemoteInstance, addInstance, loadInstances } from '../src/instances.js';
+import { isRemoteInstance, addInstance, loadInstances } from '../src/instances.js';
+import { serverIdsFromConfig } from '../src/routeConfig.js';
 
 const instancesDirectory = await vi.hoisted(async () => {
     const { mkdtemp } = await import('node:fs/promises');

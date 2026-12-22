@@ -27,7 +27,7 @@ export function planLegacyHistoryMigration(instances, rootFiles, targetFiles) {
     return { targetId: instances[0].id, moves: legacy.filter(f => !existing.has(f)), orphaned: 0 };
 }
 
-// Runs once at startup. Never deletes: snapshots past MAX_HISTORY are pruned
+// Runs once at startup. Never deletes: snapshots past the limit are pruned
 // by the next save, as usual.
 export async function migrateLegacyHistory() {
     try {

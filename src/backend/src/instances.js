@@ -188,15 +188,6 @@ export function generateId(name, existingIds = new Set(storedInstanceIds())) {
     return `${base}-${suffix}`;
 }
 
-// Server IDs from Caddy's /config/apps/http/servers response, which is null
-// when no http app is configured.
-export function serverIdsFromConfig(servers) {
-    if (!servers || typeof servers !== 'object' || Array.isArray(servers)) {
-        return [];
-    }
-    return Object.keys(servers).sort();
-}
-
 const savedListeners = new Set();
 const removalListeners = new Set();
 

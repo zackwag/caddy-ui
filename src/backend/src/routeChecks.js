@@ -4,8 +4,8 @@ import { isIP } from 'net';
 import tls from 'tls';
 import { caddyLocalRootCertificate } from './caddy.js';
 import { getServers } from './observations.js';
-import { getHost } from './upstreamChecks.js';
 import { ROUTE_CHECK_USER_AGENT } from './ownRequests.js';
+import { getHost, listServerRoutes } from './routeConfig.js';
 
 const PROBE_TIMEOUT_MS = 5000;
 
@@ -53,14 +53,12 @@ export function routeCheckTarget(server, route) {
 export function collectRouteTargets(servers, exclude = []) {
     const excluded = new Set(exclude.map(h => h.toLowerCase()));
     const targets = new Map();
-    for (const [serverName, server] of Object.entries(servers || {})) {
-        for (const route of server.routes || []) {
-            const target = routeCheckTarget(server, route);
-            if (!target || targets.has(target.host) || excluded.has(target.host.toLowerCase())) {
-                continue;
-            }
-            targets.set(target.host, { ...target, server: serverName });
+    for (const { serverName, server, route } of listServerRoutes(servers)) {
+        const target = routeCheckTarget(server, route);
+        if (!target || targets.has(target.host) || excluded.has(target.host.toLowerCase())) {
+            continue;
         }
+        targets.set(target.host, { ...target, server: serverName });
     }
     return [...targets.values()];
 }

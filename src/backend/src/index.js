@@ -40,7 +40,7 @@ import { loadRouteNotes, releaseInstanceNotes } from './routeNotes.js';
 import { getAllServerNames, loadServerNames, removeInstanceServerNames } from './serverNames.js';
 import { loadSettings } from './settings.js';
 import { initUptimeHistory } from './uptimeHistory.js';
-import { getUpdateInfo, noteFrontendVersion, startUpdateCheck } from './updateCheck.js';
+import { APP_VERSION, getUpdateInfo, noteFrontendVersion, startUpdateCheck } from './updateCheck.js';
 import { forgetConfigDrift, onExternalConfigurationChange, startConfigDriftMonitor } from './configDrift.js';
 import { createProxyTrust } from './trustedProxies.js';
 import { getAvailableFonts, getEnabledLanguages } from './languages.js';
@@ -56,7 +56,6 @@ const externalUrl = process.env.CADDY_UI_EXTERNAL_URL;
 const publicMetrics = process.env.CADDY_UI_PUBLIC_METRICS === 'true';
 const authentication = await initializeAuthentication({ externalUrls: parseExternalUrls(externalUrl), publicMetrics });
 const app = express();
-const APP_VERSION = process.env.APP_VERSION || 'dev';
 const proxyTrust = await createProxyTrust(process.env.CADDY_UI_TRUSTED_PROXIES);
 app.set('trust proxy', proxyTrust.trust);
 app.use(express.json());
@@ -137,7 +136,7 @@ app.use('/api/auth', authLimiter, authRouter);
 app.get('/api/version', (req, res) => {
     const frontend = typeof req.query.frontend === 'string' ? req.query.frontend.slice(0, 64) : null;
     noteFrontendVersion(frontend);
-    res.json({ version: APP_VERSION, update: getUpdateInfo({ backend: APP_VERSION, frontend }) });
+    res.json({ version: APP_VERSION, update: getUpdateInfo(frontend) });
 });
 
 // Instance, settings, custom-theme and notification routes require a session but not instance middleware

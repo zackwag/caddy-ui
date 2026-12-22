@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import logger from '../src/logger.js';
-import { checkInstanceUpstreams, extractUpstreamTargets, getHost, isUpstreamOnline, resultsByUpstream } from '../src/upstreamChecks.js';
+import { extractUpstreamTargets, getHost } from '../src/routeConfig.js';
+import { checkInstanceUpstreams, isUpstreamOnline, resultsByUpstream } from '../src/upstreamChecks.js';
 
 const { caddyMetrics, caddyUpstreamPool } = vi.hoisted(() => ({ caddyMetrics: vi.fn(), caddyUpstreamPool: vi.fn() }));
 vi.mock('../src/caddy.js', async importOriginal => ({ ...await importOriginal(), caddyMetrics, caddyUpstreamPool }));
