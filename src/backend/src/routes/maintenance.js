@@ -10,12 +10,10 @@ import {
 
 const router = Router();
 
-// GET /api/routes/maintenance -- maintenance state for the selected instance's domains
 router.get('/maintenance', async (req, res) => {
     res.json(getMaintenanceState(req.instance.id));
 });
 
-// POST /api/routes/caddyfile/:domain/maintenance -- enable maintenance mode
 router.post('/caddyfile/:domain/maintenance', async (req, res) => {
     const { domain } = req.params;
     let block;
@@ -42,7 +40,6 @@ router.post('/caddyfile/:domain/maintenance', async (req, res) => {
     res.json({ ok: true, domain, ...changeResultFields(result) });
 });
 
-// DELETE /api/routes/caddyfile/:domain/maintenance -- disable maintenance mode
 router.delete('/caddyfile/:domain/maintenance', async (req, res) => {
     const { domain } = req.params;
     const result = await saveCaddyfileChange(req.instance, async previous => {

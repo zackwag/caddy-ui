@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseThemeFile, slugify } from '../src/customThemes.js';
+import { parseThemeFile } from '../src/customThemes.js';
 
 const VALID_VARS = {
     '--bg': '#111111',
@@ -26,20 +26,6 @@ const VALID_VARS = {
     '--on-danger': '#fff',
 };
 
-describe('slugify', () => {
-    it('lowercases and hyphenates', () => {
-        expect(slugify('My Cool Theme')).toBe('my-cool-theme');
-    });
-
-    it('strips characters outside a-z0-9', () => {
-        expect(slugify('Theme_v2!!!')).toBe('theme-v2');
-    });
-
-    it('trims leading/trailing hyphens', () => {
-        expect(slugify('--edgy--')).toBe('edgy');
-    });
-});
-
 describe('parseThemeFile', () => {
     it('parses a valid theme file', () => {
         const raw = JSON.stringify({ label: 'My Theme', vars: VALID_VARS });
@@ -55,8 +41,8 @@ describe('parseThemeFile', () => {
 
     it('derives the id from the filename, not the label', () => {
         const raw = JSON.stringify({ label: 'Totally Different Name', vars: VALID_VARS });
-        const theme = parseThemeFile('light', 'Some File Name.json', raw);
-        expect(theme.id).toBe('custom-light-some-file-name');
+        expect(parseThemeFile('light', 'Some File Name.json', raw).id).toBe('custom-light-some-file-name');
+        expect(parseThemeFile('light', '--Theme_v2!!!.json', raw).id).toBe('custom-light-theme-v2');
     });
 
     it('trims whitespace from label and var values', () => {

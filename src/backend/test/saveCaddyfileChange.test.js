@@ -383,14 +383,6 @@ describe('API save paths', () => {
         expect(files.get(instance.configPath)).toBe(withMetrics + '\nold.example.com {\n}\n');
     });
 
-    it("reports a force-saved file Caddy rejected as written but not applied", async () => {
-        caddyLoad.mockRejectedValue(new Error('Caddy API error: 400 loading config'));
-        const { status, body } = await send('PUT', '/caddyfile?fmt=false&sort=false&validate=false', 'forced {\n}\n');
-        expect(status).toBe(200);
-        expect(body).toMatchObject({ ok: true, warning: expect.stringContaining('400') });
-        expect(files.get(instance.configPath)).toBe('forced {\n}\n');
-    });
-
     it('reports an editor save whose rollback failed, with the file left changed', async () => {
         const request = globalThis.fetch;
         // Validation passes through Caddy's /adapt; the reload is what fails
@@ -798,6 +790,7 @@ describe('API save paths', () => {
         it('keeps a force-saved file Caddy rejected distinct from applied configuration', async () => {
             caddyLoad.mockRejectedValueOnce(new Error('Caddy API error: 400 loading config'));
             const { body } = await send('PUT', '/caddyfile?fmt=false&sort=false&validate=false', 'forced {\n}\n');
+            expect(files.get(instance.configPath)).toBe('forced {\n}\n');
             expect(body.verification).toEqual({ file: 'verified', live: 'not-applied' });
             expect(body.warning).toBe('Caddy API error: 400 loading config');
             expect(caddyAdapt).not.toHaveBeenCalled();

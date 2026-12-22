@@ -32,7 +32,6 @@ async function proxyToRemote(req, res) {
         fetchHeaders.Accept = req.headers.accept;
     }
 
-    // Build the body for non-GET/HEAD
     let body;
     if (!['GET', 'HEAD'].includes(req.method)) {
         if (typeof req.body === 'string') {
@@ -54,7 +53,6 @@ async function proxyToRemote(req, res) {
     // An event stream sends nothing until its first line; the browser needs the headers now.
     res.flushHeaders();
 
-    // Pipe the body — works for both JSON and SSE streams.
     if (response.body) {
         const nodeStream = Readable.fromWeb(response.body);
         // Prevent uncaught error crash when the remote disconnects abnormally

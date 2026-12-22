@@ -9,7 +9,7 @@ const MISNAMED_EXTERNAL_URL_VARS = ['CADDY_EXTERNAL_URL', 'CADDY_UI_EXTERNAL_URL
 // precedence over Referer, including an opaque "null" origin. Never infer the
 // expected origin from Host or forwarded headers: proxies can change both.
 // expectedOrigins: null (unconfigured) or a Set of allowed origin strings.
-export function isCrossSiteWrite(method, headers, expectedOrigins) {
+function isCrossSiteWrite(method, headers, expectedOrigins) {
     if (isSafeMethod(method)) {
         return false;
     }
@@ -49,7 +49,7 @@ export function isCrossSiteWrite(method, headers, expectedOrigins) {
 
 // Only origin-based rejections can be fixed by configuration. Fetch Metadata
 // and opaque origins describe the requesting page, so they stay generic.
-export function crossSiteRejectionCode(headers, configured) {
+function crossSiteRejectionCode(headers, configured) {
     const site = headers['sec-fetch-site'];
     if (site === 'cross-site' || site === 'same-site' || headers.origin === 'null') {
         return 'FORBIDDEN';

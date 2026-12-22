@@ -11,7 +11,7 @@ function parseCodes(raw = '') {
     )];
 }
 
-export function getAdditionalLanguages() {
+function getAdditionalLanguages() {
     return parseCodes(process.env.CADDY_UI_ADDITIONAL_LANGUAGES)
         .filter(lang => !REVIEWED_LANGUAGES.includes(lang));
 }

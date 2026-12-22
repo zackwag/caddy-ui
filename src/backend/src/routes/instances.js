@@ -30,7 +30,6 @@ async function checkRemoteDestination(backendUrl) {
     }
 }
 
-// GET /api/instances
 router.get('/', (req, res) => {
     res.json(getInstances());
 });
@@ -54,7 +53,6 @@ router.get('/status', async (req, res) => {
     })));
 });
 
-// GET /api/instances/discover -- find Caddy containers via Docker
 router.get('/discover', async (req, res) => {
     let containers;
     try {
@@ -89,7 +87,6 @@ function instanceFields(body) {
     return Object.fromEntries(FIELDS.filter(field => body[field] !== undefined).map(field => [field, body[field]]));
 }
 
-// POST /api/instances
 router.post('/', async (req, res) => {
     const fields = instanceFields(req.body);
     const { name, backendUrl } = fields;
@@ -109,7 +106,6 @@ router.post('/', async (req, res) => {
     res.status(201).json(instance);
 });
 
-// PUT /api/instances/:id
 router.put('/:id', async (req, res) => {
     const { id } = req.params;
     const fields = instanceFields(req.body);
@@ -125,7 +121,6 @@ router.put('/:id', async (req, res) => {
     res.json(instance);
 });
 
-// DELETE /api/instances/:id
 router.delete('/:id', async (req, res) => {
     const { id } = req.params;
     const instanceName = findInstance(id)?.name;

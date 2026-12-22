@@ -35,23 +35,6 @@ afterEach(async () => {
 });
 
 describe('authentication notifications', () => {
-    it.each([
-        ['password', 'success', false, 'Password sign-in succeeded', 'default'],
-        ['password', 'success', true, 'Password sign-in while passkeys are configured', 'high'],
-        ['password', 'failure', false, 'Password sign-in failed', 'default'],
-        ['password-totp', 'success', false, 'Password and authenticator sign-in succeeded', 'default'],
-        ['password-totp', 'success', true, 'Password sign-in while passkeys are configured', 'high'],
-        ['totp', 'failure', false, 'Authenticator sign-in failed', 'default'],
-        ['passkey', 'success', false, 'Passkey sign-in succeeded', 'default'],
-        ['passkey', 'failure', false, 'Passkey sign-in failed', 'default'],
-        ['recovery', 'success', false, 'Account recovery succeeded', 'high'],
-        ['recovery', 'failure', false, 'Account recovery failed', 'high'],
-    ])('%s %s has a fixed title and priority (passkeys: %s)', async (method, outcome, passkeysConfigured, title, priority) => {
-        await sign({ method, outcome, passkeysConfigured });
-        expect(sendWebhook).toHaveBeenCalledOnce();
-        expect(sendWebhook.mock.calls[0][1].headers).toMatchObject({ Title: title, Priority: priority });
-    });
-
     it('requires both the master switch and the authentication trigger', async () => {
         await notifications.configure(config({ enabled: false }));
         await sign();

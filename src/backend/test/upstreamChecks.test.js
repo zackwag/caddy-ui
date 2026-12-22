@@ -3,7 +3,7 @@ import { createServer } from 'node:net';
 import { once } from 'node:events';
 import logger from '../src/logger.js';
 import { extractUpstreamTargets, getHost } from '../src/routeConfig.js';
-import { checkInstanceUpstreams, isUpstreamOnline, resultsByUpstream } from '../src/upstreamChecks.js';
+import { checkInstanceUpstreams, resultsByUpstream } from '../src/upstreamChecks.js';
 
 const { caddyMetrics, caddyUpstreamPool } = vi.hoisted(() => ({ caddyMetrics: vi.fn(), caddyUpstreamPool: vi.fn() }));
 vi.mock('../src/caddy.js', async importOriginal => ({ ...await importOriginal(), caddyMetrics, caddyUpstreamPool }));
@@ -121,24 +121,28 @@ describe('extractUpstreamTargets', () => {
     });
 });
 
-describe('isUpstreamOnline', () => {
-    it('is offline when the dial fails, whatever the pool says', () => {
-        expect(isUpstreamOnline(false, null, { fails: 0 })).toBe(false);
-        expect(isUpstreamOnline(false, { maxFails: 1 }, { fails: 0 })).toBe(false);
-    });
-
-    it('ignores pool fails without passive health checks', () => {
-        expect(isUpstreamOnline(true, null, { fails: 5 })).toBe(true);
-    });
-
-    it('is offline once passive fails reach max_fails', () => {
-        expect(isUpstreamOnline(true, { maxFails: 1 }, { fails: 1 })).toBe(false);
-        expect(isUpstreamOnline(true, { maxFails: 3 }, { fails: 3 })).toBe(false);
-    });
-
-    it('stays online below max_fails or when missing from the pool', () => {
-        expect(isUpstreamOnline(true, { maxFails: 3 }, { fails: 2 })).toBe(true);
-        expect(isUpstreamOnline(true, { maxFails: 1 }, undefined)).toBe(true);
+describe('passive health checks', () => {
+    it.each([
+        ['is offline when the dial fails, whatever the pool says', { listening: false, maxFails: 1, fails: 0, online: false }],
+        ['ignores pool fails without passive health checks', { fails: 5, online: true }],
+        ['is offline once fails reach max_fails', { maxFails: 3, fails: 3, online: false }],
+        ['uses one fail by default', { passive: true, fails: 1, online: false }],
+        ['stays online below max_fails', { maxFails: 3, fails: 2, online: true }],
+        ['stays online when missing from the pool', { maxFails: 1, online: true }],
+    ])('%s', async (_, { listening = true, maxFails, passive = maxFails !== undefined, fails, online }) => {
+        const server = createServer(socket => socket.destroy()).listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const dial = `127.0.0.1:${listening ? server.address().port : 1}`;
+        caddyUpstreamPool.mockResolvedValue(fails === undefined ? [] : [{ address: dial, num_requests: 0, fails }]);
+        try {
+            const [check] = await checkInstanceUpstreams('http://passive:2019', { srv0: { routes: [{ handle: [{
+                handler: 'reverse_proxy', upstreams: [{ dial }],
+                ...(passive && { health_checks: { passive: { fail_duration: '30s', ...(maxFails && { max_fails: maxFails }) } } }),
+            }] }] } });
+            expect(check.online).toBe(online);
+        } finally {
+            server.close();
+        }
     });
 });
 

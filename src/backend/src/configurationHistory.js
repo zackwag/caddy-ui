@@ -13,8 +13,7 @@ export const configurationHistory = createCaddyfileHistory(HISTORY_PATH);
 // the instances list no longer has one -- e.g. it was replaced by an instance
 // added through the UI -- those snapshots would silently vanish from the UI.
 // With exactly one instance they can only be its history, so move them into
-// its folder; with several it's ambiguous, so leave them and say so. Pure so
-// it's testable: returns the filenames to move into `targetId`'s folder.
+// its folder; with several it's ambiguous, so leave them and say so. Returns the filenames to move into `targetId`'s folder.
 export function planLegacyHistoryMigration(instances, rootFiles, targetFiles) {
     const legacy = rootFiles.filter(f => f.startsWith('Caddyfile-'));
     if (!legacy.length || instances.some(i => i.id === DEFAULT_INSTANCE_ID)) {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getAvailableFonts, getAdditionalLanguages, getEnabledLanguages, normalizeLanguageSetting } from '../src/languages.js';
+import { getAvailableFonts, getEnabledLanguages, normalizeLanguageSetting } from '../src/languages.js';
 
 const ORIGINAL_LANGUAGES = process.env.CADDY_UI_ADDITIONAL_LANGUAGES;
 
@@ -15,8 +15,7 @@ describe('language configuration', () => {
     it('always enables English, and nothing beyond the reviewed set without opt-in', () => {
         delete process.env.CADDY_UI_ADDITIONAL_LANGUAGES;
 
-        expect(getAdditionalLanguages()).toEqual([]);
-        expect(getEnabledLanguages()).toContain('en');
+        expect(getEnabledLanguages()).toEqual(['en', 'ar', 'de']);
         expect(normalizeLanguageSetting(' EN ')).toBe('en');
         expect(normalizeLanguageSetting('es-mx')).toBeUndefined();
     });
@@ -26,23 +25,17 @@ describe('language configuration', () => {
         const reviewed = getEnabledLanguages();
         process.env.CADDY_UI_ADDITIONAL_LANGUAGES = ['FR', 'fr', ...reviewed.map(lang => lang.toUpperCase()), ...reviewed].join(', ');
 
-        expect(getAdditionalLanguages()).toEqual(['fr']);
         expect(getEnabledLanguages()).toEqual([...reviewed, 'fr']);
     });
 
     it('accepts region subtags and ignores invalid language values', () => {
         process.env.CADDY_UI_ADDITIONAL_LANGUAGES = 'de-DE, es-MX, 1x, german, , de';
 
-        expect(getAdditionalLanguages()).toEqual(['de-de', 'es-mx']);
+        expect(getEnabledLanguages().slice(-2)).toEqual(['de-de', 'es-mx']);
     });
 
-    it.each([undefined, 'fr'])('exposes bundled fonts only for enabled languages (additional: %s)', additional => {
-        if (additional === undefined) {
-            delete process.env.CADDY_UI_ADDITIONAL_LANGUAGES;
-        } else {
-            process.env.CADDY_UI_ADDITIONAL_LANGUAGES = additional;
-        }
-        expect(getEnabledLanguages()).toEqual(expect.arrayContaining(getAvailableFonts()));
+    it('offers the bundled Arabic font', () => {
+        expect(getAvailableFonts()).toEqual(['ar']);
     });
 
     it('accepts only null or an enabled language as the saved language setting', () => {

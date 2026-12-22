@@ -118,7 +118,10 @@ describe('notification wording', () => {
 
         it.each([
             ['password', 'success', false, 'Password sign-in succeeded', 'default'],
+            ['password', 'failure', false, 'Password sign-in failed', 'default'],
             ['password-totp', 'success', false, 'Password and authenticator sign-in succeeded', 'default'],
+            ['password-totp', 'success', true, 'Password sign-in while passkeys are configured', 'high'],
+            ['passkey', 'success', false, 'Passkey sign-in succeeded', 'default'],
             ['passkey', 'failure', false, 'Passkey sign-in failed', 'default'],
             ['totp', 'failure', false, 'Authenticator sign-in failed', 'default'],
             ['password', 'success', true, 'Password sign-in while passkeys are configured', 'high'],

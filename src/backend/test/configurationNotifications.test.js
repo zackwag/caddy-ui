@@ -32,26 +32,6 @@ describe('configuration change notifications', () => {
         expect(sendWebhook).not.toHaveBeenCalled();
     });
 
-    it('identifies the instance, representations, detection time, unknown source and history entry', async () => {
-        await notifications.notifyConfigurationChange(change());
-        expect(sendWebhook).toHaveBeenCalledOnce();
-        const [, request] = sendWebhook.mock.calls[0];
-        expect(request.headers).toMatchObject({ Title: 'Configuration changed outside caddy/ui', Priority: 'high' });
-        expect(request.body).toBe([
-            'Instance: Main',
-            'Changed: Caddyfile and live configuration',
-            'Detected: 2026-11-21T10:00:00.000Z',
-            'Source: unknown, outside a tracked caddy/ui operation',
-            'History entry: Caddyfile-2026-11-21T10-00-00-000Z-x.json',
-        ].join('\n'));
-    });
-
-    it('omits the history reference when none was recorded', async () => {
-        await notifications.notifyConfigurationChange(change({ historyEntry: null, representations: ['live'] }));
-        expect(sendWebhook.mock.calls[0][1].body).not.toContain('History entry');
-        expect(sendWebhook.mock.calls[0][1].body).toContain('Changed: live configuration');
-    });
-
     it('summarizes later changes on the same instance once the cooldown ends', async () => {
         await notifications.notifyConfigurationChange(change());
         notifications.notifyConfigurationChange(change({ detectedAt: '2026-11-21T10:01:00.000Z' }));

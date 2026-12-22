@@ -129,7 +129,7 @@ export async function releaseInstanceMaintenance(instanceId) {
 // unassigned entry shares that domain. servesMaintenance(instance, domain)
 // resolves to true/false, or null when the instance's Caddyfile can't be read,
 // which leaves the entry for a later attempt.
-export async function claimUnassignedMaintenance(instances, servesMaintenance) {
+async function claimUnassignedMaintenance(instances, servesMaintenance) {
     const counts = new Map();
     for (const { domain } of store.get().unassigned) {
         counts.set(domain, (counts.get(domain) || 0) + 1);

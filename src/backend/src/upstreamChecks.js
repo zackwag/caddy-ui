@@ -97,7 +97,7 @@ async function readActiveHealth(adminUrl, servers) {
 }
 
 // Apply the handler's passive failure threshold to the active or TCP observation.
-export function isUpstreamOnline(healthy, passive, poolEntry) {
+function isUpstreamOnline(healthy, passive, poolEntry) {
     if (!healthy) {
         return false;
     }
@@ -198,7 +198,6 @@ export async function checkInstanceUpstreams(adminUrl, servers) {
 
     const activeHealth = await activeHealthRead;
 
-    // Upstreams shared by several routes are dialed once per call
     const dials = new Map();
     const dialError = (upstream, host, port) => {
         if (!dials.has(upstream)) {

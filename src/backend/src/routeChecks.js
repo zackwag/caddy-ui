@@ -11,7 +11,7 @@ const PROBE_TIMEOUT_MS = 5000;
 
 // First TCP port a server listens on. Listen addresses look like ":443",
 // "0.0.0.0:8443" or "tcp/:443"; "udp/..." entries are HTTP/3 and skipped.
-export function getListenPort(server) {
+function getListenPort(server) {
     for (const addr of server.listen || []) {
         if (/^udp\d?\//.test(addr)) {
             continue;
@@ -26,7 +26,7 @@ export function getListenPort(server) {
 
 // Caddy serves HTTPS on every listener except the HTTP port, unless automatic
 // HTTPS is disabled for the server and it has no explicit TLS policies.
-export function getServerScheme(server, port) {
+function getServerScheme(server, port) {
     if (port === 80) {
         return 'http';
     }

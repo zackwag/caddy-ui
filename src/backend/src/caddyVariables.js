@@ -4,7 +4,7 @@ import { readContainerFile } from './containerFs.js';
 
 // The names a dotenv or Compose `env_file` assigns. Comments and lines without
 // an assignment are skipped; values are never read past the `=`.
-export function envFileNames(text) {
+function envFileNames(text) {
     return [...text.matchAll(/^[ \t]*(?:export[ \t]+)?([A-Za-z_]\w*)[ \t]*=/gm)].map(([, name]) => name);
 }
 

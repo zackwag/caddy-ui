@@ -37,8 +37,7 @@ export const REQUIRED_VARS = THEME_VARS.map(([name]) => name);
 // Dropped into both themes/dark/ and themes/light/ on first run, so the
 // format is documented right where a user is already looking. The two
 // folders get the identical file -- the schema doesn't differ by mode,
-// only which folder a theme file lives in does. Built as a joined array
-// (not a template literal) so none of the markdown backticks need escaping.
+// only which folder a theme file lives in does.
 const THEME_README = [
     '# Custom Themes',
     '',
@@ -77,12 +76,11 @@ const THEME_README = [
 
 let _customThemes = [];
 
-export function slugify(name) {
+function slugify(name) {
     return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-// Parses and validates one theme file's contents. Pure and I/O-free so it's
-// directly testable; throws a descriptive Error on any validation failure.
+// Parses and validates one theme file's contents. Throws a descriptive Error on any validation failure.
 export function parseThemeFile(mode, filename, raw) {
     const slug = slugify(basename(filename, '.json'));
     const parsed = JSON.parse(raw);

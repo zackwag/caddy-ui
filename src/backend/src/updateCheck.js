@@ -65,7 +65,7 @@ export function availableUpdate(data, component, version) {
     return latest !== version && history.includes(version) ? latest : null;
 }
 
-export function isValidManifest(data) {
+function isValidManifest(data) {
     return !!data && typeof data === 'object' && data.schema === 1
         && !!data.channels && typeof data.channels === 'object';
 }

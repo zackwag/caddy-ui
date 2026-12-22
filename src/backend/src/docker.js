@@ -79,8 +79,6 @@ export function dockerExec(containerName, args, input) {
     return execAndCollect('docker', ['exec', '-i', containerName, ...args], input);
 }
 
-// Picks Docker-exec vs local-spawn based on whether an instance has a container name,
-// mirroring the same dispatch containerFs.js already uses for file I/O.
 export function execInInstance(containerName, cmd, args, input) {
     if (containerName) {
         return dockerExec(containerName, [cmd, ...args], input);

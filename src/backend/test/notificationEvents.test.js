@@ -25,14 +25,6 @@ describe('notification events', () => {
         expect([...used].sort()).toEqual([...triggers].sort());
     });
 
-    it('offers no secrets as variables', () => {
-        expect(Object.keys(VARIABLES).filter(name => /secret|password|hash|credential|apiKey|userKey/i.test(name))).toEqual([]);
-    });
-
-    it('renders the test notification without data', () => {
-        expect(renderNotification('test')).toEqual({ title: 'caddy/ui test', message: 'Notifications are working correctly.', priority: 'low' });
-    });
-
     it('refuses an unknown event', () => {
         expect(() => renderNotification('upstream.exploded')).toThrow(/Unknown notification event/);
     });

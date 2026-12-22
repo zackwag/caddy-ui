@@ -92,16 +92,6 @@ describe('sendNotification', () => {
         expect(body.embeds[0].footer.text).toBe('caddy/ui');
     });
 
-    it('sends discord with green color for non-high priority', async () => {
-        const { sendNotification } = await loadNotifications();
-        await sendNotification(
-            { provider: 'discord', discord: { webhookUrl: 'https://discord.com/api/webhooks/1/abc' } },
-            { title: 'Recovered', message: 'Up', priority: 'default' }
-        );
-
-        expect(JSON.parse(sendWebhook.mock.calls[0][1].body).embeds[0].color).toBe(0x00e5a0);
-    });
-
     it('sends slack notification with emoji prefix', async () => {
         const { sendNotification } = await loadNotifications();
         await sendNotification(
@@ -110,16 +100,6 @@ describe('sendNotification', () => {
         );
 
         expect(JSON.parse(sendWebhook.mock.calls[0][1].body).text).toBe(':rotating_light: *Alert*\nDown');
-    });
-
-    it('sends slack with checkmark for non-high priority', async () => {
-        const { sendNotification } = await loadNotifications();
-        await sendNotification(
-            { provider: 'slack', slack: { webhookUrl: 'https://hooks.slack.com/services/x' } },
-            { title: 'OK', message: 'Up', priority: 'default' }
-        );
-
-        expect(JSON.parse(sendWebhook.mock.calls[0][1].body).text).toMatch(/^:white_check_mark:/);
     });
 
     it('sends pushover notification with correct fields', async () => {
@@ -138,21 +118,17 @@ describe('sendNotification', () => {
         expect(body.priority).toBe(1);
     });
 
-    it.each([
-        ['high', 8],
-        ['default', 5],
-        ['low', 2],
-    ])('sends gotify notification with %s priority as %s', async (priority, number) => {
+    it('sends gotify notification with its app token to the server path', async () => {
         const { sendNotification } = await loadNotifications();
         await sendNotification(
             { provider: 'gotify', gotify: { url: 'https://gotify.example.com/base/', appToken: 'gtoken' } },
-            { title: 'Alert', message: 'msg', priority }
+            { title: 'Alert', message: 'msg', priority: 'high' }
         );
 
         const [url, request] = sendWebhook.mock.calls[0];
         expect(url).toBe('https://gotify.example.com/base/message');
         expect(request.headers['X-Gotify-Key']).toBe('gtoken');
-        expect(JSON.parse(request.body)).toEqual({ title: 'Alert', message: 'msg', priority: number });
+        expect(JSON.parse(request.body)).toEqual({ title: 'Alert', message: 'msg', priority: 8 });
     });
 
     // How each provider shows the three application priorities; docs/src/integrations.md mirrors this.

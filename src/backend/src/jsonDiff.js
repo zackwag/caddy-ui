@@ -13,7 +13,6 @@ export function changedPaths(before, after, segments = [], paths = []) {
         return paths;
     }
     const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
-    // Array indexes keep their order; object keys are sorted.
     for (const key of Array.isArray(before) ? keys : keys.sort()) {
         if (!Object.hasOwn(before, key) || !Object.hasOwn(after, key)) {
             paths.push(pointer([...segments, key]));

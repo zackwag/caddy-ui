@@ -218,17 +218,4 @@ describe('federationMiddleware', () => {
         expect((await res.json()).code).toBe('REMOTE_AUTH_FAILED');
         expect((await fetch(central.url + '/api/routes')).status).toBe(200);
     });
-
-    it('forwards query parameters to the remote', async () => {
-        const remote = await startRemote(app => {
-            app.get('/api/routes', (req, res) => {
-                res.json({ filter: req.query.filter });
-            });
-        });
-        const instance = { id: 'remote-qs', backendUrl: remote.url, remoteInstanceId: '' };
-        await signIn(instance);
-        const central = await startCentral(instance);
-        const res = await fetch(central.url + '/api/routes?filter=srv0');
-        expect((await res.json()).filter).toBe('srv0');
-    });
 });

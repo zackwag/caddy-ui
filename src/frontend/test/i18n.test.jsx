@@ -11,15 +11,6 @@ describe('i18n integration', () => {
         vi.restoreAllMocks();
     });
 
-    it('lazy-loads the German catalog', async () => {
-        const english = i18n.t('test.languageLoaded');
-
-        await loadLocale('de');
-
-        expect(i18n.language).toBe('de');
-        expect(i18n.t('test.languageLoaded')).not.toBe(english);
-    });
-
     it('falls back to English for keys missing from a locale', async () => {
         await loadLocale('de');
         i18n.addResourceBundle('en', 'fallback-test', { message: 'English fallback' });
@@ -54,10 +45,8 @@ describe('i18n integration', () => {
 
         for (const locale of enabled) {
             await loadLocale(locale);
-            const probe = i18n.t('test.languageLoaded');
-
-            expect(probe).toBeTruthy();
-            expect(probe).not.toBe('test.languageLoaded');
+            expect(i18n.resolvedLanguage).toBe(locale);
+            expect(i18n.getResource(locale, 'translation', 'test.languageLoaded')).toBeTruthy();
         }
     });
 
