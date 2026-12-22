@@ -137,4 +137,33 @@ describe('federation approval on the remote backend', () => {
         expect(finished.data).toEqual({ instanceId: 'relay' });
         expect(exchanged).toEqual([{ backendUrl: 'http://10.0.0.2:3001', path: '/federation/sessions', body: { code: 'code', verifier: expect.any(String), client: f.url } }]);
     });
+
+    it('ends a central\'s open streams when its session is revoked or the administrator changes how they sign in', async () => {
+        const f = await signedIn();
+        // Resolves true once the stream closes, false if it's still open after a second.
+        const closes = async response => {
+            const reader = response.body.getReader();
+            expect(new TextDecoder().decode((await reader.read()).value)).toContain('connected');
+            const timeout = new Promise(resolve => setTimeout(() => resolve(false), 1000));
+            const drained = (async () => {
+                while (!(await reader.read()).done) {
+                    // Keeps reading until the server ends the response.
+                }
+                return true;
+            })();
+            return Promise.race([drained, timeout]).finally(() => reader.cancel().catch(() => {}));
+        };
+
+        const first = await approve(f);
+        const stream = await bearer(f.url, first, '/stream');
+        const closed = closes(stream);
+        expect((await bearer(f.url, first, '/federation/sessions/current', { method: 'DELETE' })).status).toBe(200);
+        expect(await closed).toBe(true);
+
+        const second = await approve(f);
+        const other = await bearer(f.url, second, '/stream');
+        const otherClosed = closes(other);
+        f.service.sessions.revokeAllSessions();
+        expect(await otherClosed).toBe(true);
+    });
 });

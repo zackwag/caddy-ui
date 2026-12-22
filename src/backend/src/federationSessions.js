@@ -26,6 +26,15 @@ export function createFederationSessions({ centrals = [], now = Date.now, limit 
     const codes = new Map();
     const sessions = new Map();
 
+    // Ends a session's open responses, such as a live log stream, except the one reporting it.
+    function end(session, except) {
+        for (const connection of session?.connections ?? []) {
+            if (connection !== except) {
+                connection.end();
+            }
+        }
+    }
+
     function sweep() {
         for (const store of [codes, sessions]) {
             for (const [key, value] of store) {
@@ -71,7 +80,7 @@ export function createFederationSessions({ centrals = [], now = Date.now, limit 
                 return null;
             }
             const token = 'cuf_' + randomBytes(32).toString('base64url');
-            const session = { id: hex(token).slice(0, 32), client, instanceId: entry.instanceId, expires: now() + FEDERATION_SESSION_MS };
+            const session = { id: hex(token).slice(0, 32), client, instanceId: entry.instanceId, expires: now() + FEDERATION_SESSION_MS, connections: new Set() };
             sessions.set(hex(token), session);
             return { token, instanceId: session.instanceId, expiresAt: new Date(session.expires).toISOString() };
         },
@@ -85,11 +94,29 @@ export function createFederationSessions({ centrals = [], now = Date.now, limit 
             }
             return session;
         },
-        revoke(token) {
-            return typeof token === 'string' && sessions.delete(hex(token));
+        // Like a browser session's, a response stays open only while its session lasts.
+        watch(session, res) {
+            session.connections.add(res);
+            const timer = setTimeout(() => res.end(), Math.max(0, session.expires - now()));
+            timer.unref();
+            const cleanup = () => { clearTimeout(timer); session.connections.delete(res); };
+            res.once('close', cleanup);
+            res.once('finish', cleanup);
+        },
+        // `except` is the response reporting the revocation.
+        revoke(token, except) {
+            if (typeof token !== 'string') {
+                return false;
+            }
+            const session = sessions.get(hex(token));
+            end(session, except);
+            return sessions.delete(hex(token));
         },
         // Changing how the administrator signs in ends what earlier sign-ins approved.
         revokeAll() {
+            for (const session of sessions.values()) {
+                end(session);
+            }
             codes.clear();
             sessions.clear();
         },

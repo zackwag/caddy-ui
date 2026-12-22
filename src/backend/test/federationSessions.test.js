@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
+import { describe, expect, it, vi } from 'vitest';
 import { createFederationSessions, FEDERATION_SESSION_MS, parseFederationCentrals } from '../src/federationSessions.js';
 
 const CENTRAL = 'https://central.example';
@@ -68,5 +69,22 @@ describe('federation sessions', () => {
         federation.revokeAll();
         expect(federation.verify(second)).toBeNull();
         expect(federation.redeemCode({ code: pending, verifier, client: CENTRAL })).toBeNull();
+    });
+
+    it('ends a session\'s open responses when it expires', () => {
+        vi.useFakeTimers();
+        try {
+            const federation = createFederationSessions({ centrals: [CENTRAL] });
+            const { verifier, challenge } = pkce();
+            const { token } = federation.redeemCode({ code: federation.issueCode({ client: CENTRAL, instanceId: 'default', challenge }), verifier, client: CENTRAL });
+            const response = Object.assign(new EventEmitter(), { end: vi.fn() });
+            federation.watch(federation.verify(token), response);
+            vi.advanceTimersByTime(FEDERATION_SESSION_MS - 1);
+            expect(response.end).not.toHaveBeenCalled();
+            vi.advanceTimersByTime(1);
+            expect(response.end).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
