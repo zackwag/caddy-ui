@@ -232,6 +232,11 @@ export default {
         scope: 'It can change this instance\'s Caddyfile, routes, certificates and maintenance mode, and read its logs and metrics. It can\'t change how you sign in, your settings or other instances. Changes it makes are recorded as yours.',
         allow: 'Allow',
         deny: 'Deny',
+        signInPrompt: '{{name}} is managed by the caddy/ui at {{url}}. Sign in there to manage it from here.',
+        signIn: 'Sign in to remote',
+        signingIn: 'Signing in to the remote caddy/ui...',
+        denied: 'The remote caddy/ui did not allow access.',
+        backToInstances: 'Back to Instances',
     },
 
     apiTokens: {
@@ -410,8 +415,8 @@ export default {
         remote: 'Remote',
         remoteHint: 'Managed through its own caddy/ui. That caddy/ui monitors it, sends its notifications and keeps its audit log, and its paths and container are changed there.',
         backendUrl: 'Backend URL',
-        backendUrlPlaceholder: 'https://remote-host:3001',
-        backendUrlHint: 'The caddy/ui backend URL on the remote host.',
+        backendUrlPlaceholder: 'https://caddy.remote-host',
+        backendUrlHint: 'The remote caddy/ui\'s URL. This backend and your browser must both reach it: you sign in to the remote there.',
         remoteInstanceId: 'Remote Instance',
         remoteInstanceIdPlaceholder: 'default',
         remoteInstanceIdHint: 'Which instance on the remote backend to manage. Leave empty for the default.',

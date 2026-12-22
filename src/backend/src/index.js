@@ -4,6 +4,7 @@ import { loadCustomThemes } from './customThemes.js';
 import { getInstances, isRemoteInstance, loadInstances, onInstanceRemoved, onInstanceSaved, storedInstanceIds } from './instances.js';
 import logger from './logger.js';
 import { diagnosticMiddleware, errorHandler } from './errorReporting.js';
+import { errorDefinition } from './errorRegistry.js';
 import { parseExternalUrls } from './externalUrls.js';
 import { authMiddleware, initializeAuthentication, sessionMiddleware } from './middleware/auth.js';
 import { createCrossSiteMiddleware, misnamedExternalUrlVariables } from './middleware/crossSite.js';
@@ -66,7 +67,10 @@ app.use((req, res, next) => {
     const start = Date.now();
     res.on('finish', () => {
         const elapsed = Date.now() - start;
-        const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
+        // A registered failure logs at its own level, so an expected state, such as a
+        // remote that needs a sign-in, doesn't warn on every status poll.
+        const appError = res.locals.appError;
+        const level = appError ? errorDefinition(appError.code).level : res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
         logger[level](`${req.method} ${req.diagnosticPath}`, {
             status: res.statusCode,
             elapsed,
