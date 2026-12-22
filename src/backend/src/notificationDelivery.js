@@ -1,4 +1,5 @@
 import logger from './logger.js';
+import { withoutTrailingSlashes } from './validation.js';
 import { sendWebhook } from './webhookTransport.js';
 
 const json = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -59,7 +60,7 @@ export const PROVIDERS = {
         missing: settings => (!settings.url || !settings.appToken) && 'Gotify server URL and application token required',
         // The token goes in a header so it never appears in a logged URL.
         request: (settings, { title, message, priority }) => ({
-            url: `${settings.url.replace(/\/+$/, '')}/message`,
+            url: `${withoutTrailingSlashes(settings.url)}/message`,
             headers: { 'X-Gotify-Key': settings.appToken, 'Content-Type': 'application/json' },
             body: JSON.stringify({ title, message, priority: GOTIFY_PRIORITIES[priority] ?? GOTIFY_PRIORITIES.default }),
         }),

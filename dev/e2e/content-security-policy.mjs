@@ -107,7 +107,7 @@ test('production CSP blocks script injection and keeps HTTP and HTTPS UI feature
                     const path = new URL(route.request().url()).pathname.slice(4);
                     const json = data => route.fulfill({ json: data });
                     switch (path) {
-                        case '/languages': return json({ languages: ['en'], fonts: [] });
+                        case '/languages': return json({ languages: ['en'] });
                         case '/auth/status': return json({ authEnabled: true, authenticated, username: 'csp-admin', passkeys: [] });
                         case '/auth/credentials': return json({ username: 'csp-admin' });
                         case '/auth/csrf': return json({ csrfToken: 'csp-fixture' });

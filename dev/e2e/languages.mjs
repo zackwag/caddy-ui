@@ -53,7 +53,7 @@ test('IBM Plex families and existing weights load from the UI origin without ext
 
 test('reviewed Arabic and German work without opt-in, with a bundled font only for Arabic', options, async t => {
     const { stack, page, origin, waitForView } = await useBrowserFixture(t, { additionalLanguages: '' });
-    assert.deepEqual((await stack.api('/languages')).data, { languages: ['en', 'ar', 'de'], fonts: ['ar'] });
+    assert.deepEqual((await stack.api('/languages')).data, { languages: ['en', 'ar', 'de'] });
     assert.equal((await stack.api('/settings', { method: 'PUT', body: { language: 'ar' } })).status, 200);
     assert.equal((await stack.api('/settings', { method: 'PUT', body: { language: 'de' } })).status, 200);
     assert.equal((await stack.api('/settings', { method: 'PUT', body: { language: 'es-mx' } })).status, 400);

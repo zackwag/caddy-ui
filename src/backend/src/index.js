@@ -43,7 +43,7 @@ import { initUptimeHistory } from './uptimeHistory.js';
 import { APP_VERSION, getUpdateInfo, noteFrontendVersion, startUpdateCheck } from './updateCheck.js';
 import { forgetConfigDrift, onExternalConfigurationChange, startConfigDriftMonitor } from './configDrift.js';
 import { createProxyTrust } from './trustedProxies.js';
-import { getAvailableFonts, getEnabledLanguages } from './languages.js';
+import { getEnabledLanguages } from './languages.js';
 import { remoteSessions } from './remoteSessions.js';
 import { AppError } from './AppError.js';
 import { federationMiddleware } from './middleware/federation.js';
@@ -153,10 +153,7 @@ app.use('/api/notifications', sessionMiddleware, notificationsRouter);
 app.use('/api/audit', sessionMiddleware, auditRouter);
 
 // GET /api/languages -- always public, non-sensitive
-app.get('/api/languages', (req, res) => res.json({
-    languages: getEnabledLanguages(),
-    fonts: getAvailableFonts(),
-}));
+app.get('/api/languages', (req, res) => res.json({ languages: getEnabledLanguages() }));
 // caddy/ui application logs are global and must remain available even when
 // there is no valid Caddy instance to attach to the request.
 app.use('/api/logs/app', sessionMiddleware, appLogsRouter);
@@ -236,7 +233,6 @@ const server = app.listen(BACKEND_PORT, error => {
     logger.info(`Caddy instances`, { instances: getInstances().map(({ id, adminUrl, configPath }) => ({ id, adminUrl, configPath })) });
     logger.info(`Public metrics`, { enabled: publicMetrics });
     logger.info(`Enabled languages`, { languages: getEnabledLanguages() });
-    logger.info(`Available UI fonts`, { languages: getAvailableFonts() });
     // Launchers using IPC can discover an OS-assigned port after it is bound.
     if (process.connected) {
         process.send({ type: 'caddy-ui:listening', port });

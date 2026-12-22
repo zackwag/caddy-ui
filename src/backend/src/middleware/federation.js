@@ -5,15 +5,21 @@ import { FEDERATION_HEADER } from '../federationTransport.js';
 import { AppError } from '../AppError.js';
 import { browserSessionId } from './auth.js';
 
-// Headers that should not be forwarded from the remote response.
-const HOP_BY_HOP = new Set([
+// What a route may read from the browser's request. The rest is this backend's
+// own business, such as the session cookie.
+const FORWARDED_REQUEST_HEADERS = ['content-type', 'accept', 'if-match'];
+
+// Headers that should not be forwarded from the remote response. fetch has
+// already decompressed the body, so its encoding and length no longer apply.
+const NOT_FORWARDED = new Set([
     'connection', 'keep-alive', 'transfer-encoding', 'te', 'trailer',
     'upgrade', 'proxy-authorization', 'proxy-authenticate',
+    'content-encoding', 'content-length',
 ]);
 
 function forwardHeaders(remoteHeaders, res) {
     for (const [key, value] of remoteHeaders) {
-        if (!HOP_BY_HOP.has(key.toLowerCase())) {
+        if (!NOT_FORWARDED.has(key.toLowerCase())) {
             res.setHeader(key, value);
         }
     }
@@ -24,13 +30,8 @@ async function proxyToRemote(req, res) {
     // when the middleware is mounted on /api, not on a route such as /api/metrics.
     const path = req.originalUrl.replace(/^\/api(?=\/|\?|$)/, '');
 
-    const fetchHeaders = {};
-    if (req.headers['content-type']) {
-        fetchHeaders['Content-Type'] = req.headers['content-type'];
-    }
-    if (req.headers.accept) {
-        fetchHeaders.Accept = req.headers.accept;
-    }
+    const fetchHeaders = Object.fromEntries(FORWARDED_REQUEST_HEADERS
+        .filter(name => req.headers[name]).map(name => [name, req.headers[name]]));
 
     let body;
     if (!['GET', 'HEAD'].includes(req.method)) {
@@ -38,7 +39,7 @@ async function proxyToRemote(req, res) {
             body = req.body;
         } else if (req.body && typeof req.body === 'object') {
             body = JSON.stringify(req.body);
-            fetchHeaders['Content-Type'] ??= 'application/json';
+            fetchHeaders['content-type'] ??= 'application/json';
         }
     }
 

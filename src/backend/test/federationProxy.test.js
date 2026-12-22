@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rm, writeFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { serve } from './fixtures/server.mjs';
 
 // Test servers bind to loopback, which production refuses.
@@ -203,6 +204,30 @@ describe('federationMiddleware', () => {
         expect((await res.json()).code).toBe('REMOTE_SIGN_IN_REQUIRED');
         ended = false;
         expect((await fetch(central.url + '/api/status')).status).toBe(403);
+    });
+
+    it('passes on a compressed response readably', async () => {
+        const remote = await startRemote(app => {
+            app.get('/api/caddyfile', (_req, res) => res.set({ 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', ETag: '"v1"' })
+                .end(gzipSync(JSON.stringify({ content: 'example.com' }))));
+        });
+        const instance = { id: 'remote-gzip', backendUrl: remote.url, remoteInstanceId: '' };
+        await signIn(instance);
+        const central = await startCentral(instance);
+        const res = await fetch(central.url + '/api/caddyfile');
+        expect(await res.json()).toEqual({ content: 'example.com' });
+        expect(res.headers.get('etag')).toBe('"v1"');
+    });
+
+    it('passes on the version an edit is based on, but not the browser\'s cookies', async () => {
+        const remote = await startRemote(app => {
+            app.put('/api/caddyfile', (req, res) => res.json({ ifMatch: req.get('If-Match'), cookie: req.get('Cookie') ?? null }));
+        });
+        const instance = { id: 'remote-if-match', backendUrl: remote.url, remoteInstanceId: '' };
+        await signIn(instance);
+        const central = await startCentral(instance);
+        const res = await fetch(central.url + '/api/caddyfile', { method: 'PUT', body: 'example.com', headers: { 'Content-Type': 'text/plain', 'If-Match': '"v1"', Cookie: 'session=secret' } });
+        expect(await res.json()).toEqual({ ifMatch: '"v1"', cookie: null });
     });
 
     it('keeps the session when the remote refuses one request', async () => {

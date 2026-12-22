@@ -10,6 +10,7 @@ import { DEFAULT_INSTANCE_ID, INSTANCE_DEFAULTS } from '../src/backend/src/insta
 import { getNotificationConfig } from '../src/backend/src/notificationConfig.js';
 import { PROVIDERS } from '../src/backend/src/notificationDelivery.js';
 import { NOTIFICATION_EVENTS, PRIORITIES, PROBLEM_REASONS, VARIABLES } from '../src/backend/src/notificationEvents.js';
+import { summarizeRoute } from '../src/backend/src/routeSummaries.js';
 import { DEFAULT_SETTINGS as BACKEND_SETTINGS } from '../src/backend/src/settings.js';
 import en from '../src/frontend/src/i18n/locales/en.js';
 import { API_TOKEN_SCOPE_KEYS, DEFAULT_SETTINGS as FRONTEND_SETTINGS, INSTANCE_DEFAULTS as FRONTEND_INSTANCE_DEFAULTS } from '../src/frontend/src/settings.js';
@@ -17,6 +18,7 @@ import { NOTIFICATION_PROVIDERS } from '../src/frontend/src/notificationProvider
 import { DEFAULT_PALETTES, THEME_LIST, THEME_VAR_KEYS } from '../src/frontend/src/styles.js';
 import { DEFAULT_INSTANCE_ID as FRONTEND_INSTANCE_ID } from '../src/frontend/src/utils/api.js';
 import { ERROR_MESSAGES } from '../src/frontend/src/utils/errorRegistry.js';
+import { getRouteHost } from '../src/frontend/src/utils/routes.js';
 
 const message = key => key.split('.').reduce((catalog, name) => catalog?.[name], en);
 
@@ -98,4 +100,9 @@ test('the documentation lists every notification event and variable as the backe
     }
     const variables = Object.fromEntries(rows.filter(([, cells]) => cells.length === 1).map(([name, [contents]]) => [name, contents]));
     assert.deepEqual(variables, VARIABLES);
+});
+
+test('the UI looks up titles and maintenance by the domain the backend stores them under', () => {
+    const route = summarizeRoute('srv0', {}, { '@id': 'route', match: [{ host: ['a.example', 'b.example'] }] }, new Set());
+    assert.equal(getRouteHost(route), route.managed.domain);
 });

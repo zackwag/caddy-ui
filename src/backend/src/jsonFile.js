@@ -95,7 +95,7 @@ export async function readJsonState(path, parse = value => value) {
 // into the file's contents. `update` derives the next state from a copy of
 // the current one inside a queue, and publishes it only after it is written,
 // so a failed write leaves memory and disk in agreement.
-export function createJsonStore(path, { parse, serialize = state => state, mode } = {}) {
+export function createJsonStore(path, { parse, serialize = state => state } = {}) {
     const queue = createSerialQueue();
     let state = parse(undefined);
 
@@ -120,7 +120,7 @@ export function createJsonStore(path, { parse, serialize = state => state, mode 
                     return state;
                 }
                 const next = result === undefined ? draft : result;
-                await writeJsonFile(path, serialize(next), { mode });
+                await writeJsonFile(path, serialize(next));
                 state = next;
                 return state;
             });

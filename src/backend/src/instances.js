@@ -178,7 +178,8 @@ export function getInstance(id) {
 }
 
 // An id for a new instance, from its name, that no instance has yet.
-export function generateId(name, existingIds = new Set(storedInstanceIds())) {
+export function generateId(name) {
+    const existingIds = new Set(storedInstanceIds());
     const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'instance';
     if (!existingIds.has(base)) {
         return base;

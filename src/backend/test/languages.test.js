@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getAvailableFonts, getEnabledLanguages, normalizeLanguageSetting } from '../src/languages.js';
+import { getEnabledLanguages, normalizeLanguageSetting } from '../src/languages.js';
 
 const ORIGINAL_LANGUAGES = process.env.CADDY_UI_ADDITIONAL_LANGUAGES;
 
@@ -32,10 +32,6 @@ describe('language configuration', () => {
         process.env.CADDY_UI_ADDITIONAL_LANGUAGES = 'de-DE, es-MX, 1x, german, , de';
 
         expect(getEnabledLanguages().slice(-2)).toEqual(['de-de', 'es-mx']);
-    });
-
-    it('offers the bundled Arabic font', () => {
-        expect(getAvailableFonts()).toEqual(['ar']);
     });
 
     it('accepts only null or an enabled language as the saved language setting', () => {
