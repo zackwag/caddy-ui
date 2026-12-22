@@ -90,7 +90,7 @@ export function revokeFederationSession(federation) {
         if (!req.apiToken?.federation) {
             throw new AppError('UNAUTHORIZED');
         }
-        federation.revoke(req.headers.authorization.slice('Bearer '.length));
+        federation.revoke(req.headers.authorization.slice('Bearer '.length), res);
         res.json({ ok: true });
     };
 }
