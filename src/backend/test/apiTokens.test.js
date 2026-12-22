@@ -170,7 +170,7 @@ describe('scoped read-only integration tokens', () => {
     });
 
     it.each([
-        { scopes: [] }, { scopes: ['status:write'] }, { scopes: ['status:read', 'status:read'] },
+        { scopes: [] }, { scopes: ['status:write'] }, { scopes: ['management'] }, { scopes: ['status:read', 'status:read'] },
         { instanceIds: [] }, { instanceIds: ['missing'] }, { instanceIds: ['*'] },
         { expiresInDays: 0 }, { expiresInDays: 366 }, { name: ' ' },
     ])('rejects invalid or broadened permissions %j', async updates => {
@@ -197,28 +197,11 @@ describe('scoped read-only integration tokens', () => {
         expect(restarted.verifyApiToken(issued.token)).toBeNull();
     });
 
-    it('accepts management-scoped tokens for write operations', async () => {
+    it('tokens cannot reach application-wide routes, even beside a session', async () => {
         const f = await fixture();
-        const mgmt = await f.issue(input({ scopes: ['management'] }));
-        const res = await bearer(f.url, mgmt.token, '/status', { method: 'PUT' });
-        expect(res.status).not.toBe(403);
-    });
-
-    it('management tokens allow writes on instance routes but auth routes still require a session', async () => {
-        const f = await fixture();
-        const mgmt = await f.issue(input({ scopes: ['management'] }));
-        // Management scope allows PUT on instance routes
-        expect((await bearer(f.url, mgmt.token, '/status', { method: 'PUT' })).status).not.toBe(403);
-        // Auth management routes require session, not token
-        expect((await bearer(f.url, mgmt.token, '/auth/tokens')).status).toBe(401);
-        expect((await bearer(f.url, mgmt.token, '/auth/tokens', { method: 'POST' })).status).toBe(401);
-    });
-
-    it('management tokens cannot reach application-wide routes, even beside a session', async () => {
-        const f = await fixture();
-        const mgmt = await f.issue(input({ scopes: ['management'] }));
-        expect((await bearer(f.url, mgmt.token, '/application', { method: 'PUT' })).status).toBe(403);
-        expect((await f.client.request('/application', { method: 'PUT', headers: { Authorization: 'Bearer ' + mgmt.token } })).status).toBe(403);
+        const issued = await f.issue();
+        expect((await bearer(f.url, issued.token, '/application', { method: 'PUT' })).status).toBe(403);
+        expect((await f.client.request('/application', { method: 'PUT', headers: { Authorization: 'Bearer ' + issued.token } })).status).toBe(403);
         expect((await f.client.request('/application', { method: 'PUT' })).status).toBe(200);
     });
 });

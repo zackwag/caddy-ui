@@ -14,7 +14,7 @@ import { createFederationSessions } from '../../src/federationSessions.js';
 import { createFederationRouter, exchangeFederationCode, revokeFederationSession } from '../../src/routes/federation.js';
 import { serve } from './server.mjs';
 
-export async function authFixture({ env = {}, now, store, federationCentrals = [] } = {}) {
+export async function authFixture({ env = {}, now, store, federationCentrals = [], remotes } = {}) {
     const directory = await mkdtemp(join(tmpdir(), 'caddy-auth-http-'));
     const path = join(directory, 'auth.json');
     store ??= createAuthStore(path, { now });
@@ -29,7 +29,7 @@ export async function authFixture({ env = {}, now, store, federationCentrals = [
         app.delete('/api/federation/sessions/current', revokeFederationSession(federation));
         app.use('/api', createCsrfMiddleware(service.sessions));
         app.use('/api/auth', createAuthRouter(() => service));
-        app.use('/api/federation', sessionMiddleware, createFederationRouter(federation));
+        app.use('/api/federation', sessionMiddleware, createFederationRouter(federation, remotes));
         app.get('/api/protected', authMiddleware, (_req, res) => res.json({ ok: true }));
         app.put('/api/protected', authMiddleware, (_req, res) => res.json({ ok: true }));
         app.put('/api/application', sessionMiddleware, (_req, res) => res.json({ ok: true }));

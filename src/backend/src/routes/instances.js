@@ -3,7 +3,7 @@ import { caddyGet, isCaddyOnline } from '../caddy.js';
 import { discoverCaddyContainers } from '../dockerDiscovery.js';
 import { audited } from '../auditLog.js';
 import { addInstance, generateId, getInstances, isRemoteInstance, removeInstance, serverIdsFromConfig, updateInstance } from '../instances.js';
-import { getFederationToken, setFederationToken } from '../federationTokens.js';
+import { centralSessionId, remoteSessions } from '../remoteSessions.js';
 import { federationFetch, resolveBackendDestination } from '../federationTransport.js';
 import { AppError, asAppError } from '../AppError.js';
 import { validateUrl } from '../validation.js';
@@ -33,29 +33,30 @@ router.get('/', (req, res) => {
     res.json(getInstances());
 });
 
-// GET /api/instances/status -- online/offline for each instance
+// GET /api/instances/status -- online/offline for each instance. A remote this
+// browser session hasn't signed in to, or whose session ended, needs a sign-in.
 router.get('/status', async (req, res) => {
+    const sessionId = centralSessionId(req);
     res.json(await Promise.all(getInstances().map(async (instance) => {
-        const remote = isRemoteInstance(instance);
-        let online;
-        if (remote) {
-            const token = getFederationToken(instance.id);
-            if (!token) {
-                online = false;
-            } else {
-                // An authenticated read of the remote's Caddy, so a revoked token or a
-                // stopped Caddy shows offline rather than just a reachable backend.
-                try {
-                    const response = await federationFetch(instance.backendUrl, '/status', { token, remoteInstanceId: instance.remoteInstanceId || undefined, signal: AbortSignal.timeout(REMOTE_STATUS_TIMEOUT_MS) });
-                    online = response.ok && (await response.json()).online === true;
-                } catch {
-                    online = false;
-                }
-            }
-        } else {
-            online = await isCaddyOnline(instance.adminUrl);
+        if (!isRemoteInstance(instance)) {
+            return { id: instance.id, online: await isCaddyOnline(instance.adminUrl), remote: false };
         }
-        return { id: instance.id, online, remote };
+        const token = remoteSessions.token(sessionId, instance);
+        if (!token) {
+            return { id: instance.id, online: false, remote: true, signInRequired: true };
+        }
+        // An authenticated read of the remote's Caddy, so a stopped Caddy shows
+        // offline rather than just a reachable backend.
+        try {
+            const response = await federationFetch(instance.backendUrl, '/status', { token, remoteInstanceId: instance.remoteInstanceId || undefined, signal: AbortSignal.timeout(REMOTE_STATUS_TIMEOUT_MS) });
+            return { id: instance.id, online: response.ok && (await response.json()).online === true, remote: true };
+        } catch (error) {
+            if (error.context?.status === 401) {
+                remoteSessions.forget(sessionId, instance.id);
+                return { id: instance.id, online: false, remote: true, signInRequired: true };
+            }
+            return { id: instance.id, online: false, remote: true };
+        }
     })));
 });
 
@@ -90,7 +91,7 @@ router.get('/servers', async (req, res) => {
 
 // POST /api/instances
 router.post('/', async (req, res) => {
-    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId, federationToken } = req.body;
+    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId } = req.body;
     if (!name || typeof name !== 'string') {
         throw new AppError('VALIDATION_FAILED', { context: { field: 'name' } });
     }
@@ -114,9 +115,6 @@ router.post('/', async (req, res) => {
             backendUrl: backendUrl || undefined,
             remoteInstanceId: remoteInstanceId || undefined,
         }));
-        if (federationToken && instance.backendUrl) {
-            await setFederationToken(instance.id, federationToken);
-        }
     } catch (err) {
         throw asAppError(err, 'INSTANCE_SAVE_FAILED');
     }
@@ -126,7 +124,7 @@ router.post('/', async (req, res) => {
 // PUT /api/instances/:id
 router.put('/:id', async (req, res) => {
     const { id } = req.params;
-    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId, federationToken } = req.body;
+    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId } = req.body;
     if (backendUrl) {
         await checkRemoteDestination(backendUrl);
     }
@@ -139,9 +137,6 @@ router.put('/:id', async (req, res) => {
         instance = await audited(req, { action: 'instance.edit', instanceId: id, details: { fields: Object.keys(raw) } }, () => updateInstance(id, raw));
     } catch (err) {
         throw asAppError(err, 'INSTANCE_SAVE_FAILED', { instanceId: id });
-    }
-    if (federationToken && instance.backendUrl) {
-        await setFederationToken(id, federationToken);
     }
     res.json(instance);
 });
