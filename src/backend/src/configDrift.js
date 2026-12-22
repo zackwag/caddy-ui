@@ -24,9 +24,7 @@ import { AppError } from './AppError.js';
 // Checks run in the instance's change queue, so they never see a local change
 // half-applied, and skip a round while a caddy-ui write to that instance is
 // still unsettled after a timeout.
-const DRIFT_CHECK_INTERVAL_MS = 60_000;
-// Unexplained changes retained per instance for later diff history.
-export const DRIFT_HISTORY_LIMIT = 20;
+export const DRIFT_CHECK_INTERVAL_MS = 60_000;
 
 const states = new Map();
 const listeners = new Set();
@@ -45,7 +43,7 @@ const shortFingerprint = fingerprint => fingerprint?.replace(/^(sha256|etag):/, 
 function stateFor(instanceId) {
     let state = states.get(instanceId);
     if (!state) {
-        state = { expected: null, liveConfig: undefined, observed: null, pending: null, reported: null, failing: false, changes: [], historyEntry: null };
+        state = { expected: null, liveConfig: undefined, observed: null, pending: null, reported: null, failing: false, historyEntry: null };
         states.set(instanceId, state);
     }
     return state;
@@ -276,8 +274,6 @@ export async function checkInstance(instance, { report = true } = {}) {
     state.reported = key;
     const representations = changedRepresentations(state.expected, observed);
     const detectedAt = new Date().toISOString();
-    state.changes.push({ detectedAt, representations, previous: { ...state.expected }, current: fingerprints(observed) });
-    state.changes.splice(0, Math.max(0, state.changes.length - DRIFT_HISTORY_LIMIT));
     logger.warn('Configuration changed outside caddy-ui', { ...context, representations,
         previous: { file: shortFingerprint(state.expected.file), live: shortFingerprint(state.expected.live) },
         current: { file: shortFingerprint(observed.file), live: shortFingerprint(observed.live) } });
@@ -308,13 +304,13 @@ export function forgetConfigDrift(instanceId) {
     states.delete(instanceId);
 }
 
-// A copy of an instance's drift state, for diagnostics and later history.
+// A copy of an instance's drift state, for tests.
 export function getConfigDriftState(instanceId) {
     const state = states.get(instanceId);
     if (!state) {
         return null;
     }
-    return { expected: state.expected && { ...state.expected }, pending: Boolean(state.pending), failing: state.failing, changes: state.changes.map(change => ({ ...change })) };
+    return { expected: state.expected && { ...state.expected }, pending: Boolean(state.pending), failing: state.failing };
 }
 
 export function startConfigDriftMonitor() {

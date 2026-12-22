@@ -16,7 +16,7 @@ The badge may abbreviate large values and is cached by Shields. Historical colle
 
 `.github/workflows/dockerhub-pulls.yml` runs daily at **00:17 UTC** upstream and supports **Run workflow** manually, including in forks. Scheduled workflows use the default branch, can be delayed or skipped by GitHub, and are disabled in inactive public repositories after 60 days. This is a best-effort daily observation, not an exact-midnight monitoring service.
 
-`publish.sh` follows `.github/scripts/publish-versions.sh`: fetch the orphan data branch into a temporary worktree, update its file, commit and push without force, and reload current history before retrying a rejected push. It uses the job's short-lived Actions token with `contents: write`. A missing branch is initialized on the first successful collection; network or permission failures are not treated as a missing branch. Existing missing, malformed or unsupported history fails rather than being reset.
+`publish.sh` uses `.github/scripts/publish-data-branch.sh`, which also publishes image versions: fetch the orphan data branch into a temporary worktree, update its file, commit and push without force, and reload current history before retrying a rejected push. It uses the job's short-lived Actions token with `contents: write`. A missing branch is initialized on the first successful collection; network or permission failures are not treated as a missing branch. Existing missing, malformed or unsupported history fails rather than being reset.
 
 The durable copy is `history.json` on the orphan `dockerhub-pull-history` branch. That branch contains no application code or workflows. Updates do not modify main, open PRs, build images or create releases. There is no separate artifact upload.
 
@@ -55,7 +55,7 @@ There is no historical backfill: missing days remain missing, and samples retain
 ```bash
 npm run test:workflows
 npm run lint:dev-caddy
-bash -n .github/scripts/dockerhub-pulls/publish.sh
+bash -n .github/scripts/publish-data-branch.sh
 ```
 
 Collector checks cover the HTTP body deadline, both repositories, same-day no-ops, missing series, null and invalid responses, and preservation on failure. Publisher checks use real local bare repositories and worktrees to exercise initialization, no-op reruns, unreadable history, failed remote lookups and concurrent writers. Only Docker Hub responses are simulated there. Live fork runs additionally verify API access and Actions push permissions.

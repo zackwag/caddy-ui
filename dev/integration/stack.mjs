@@ -217,6 +217,7 @@ export async function driftCheckingBackend(t) {
         const { getRecentLogEntries } = await import(${module('logger.js')});
         const nativeFetch = globalThis.fetch;
         let failNextConfigRead = false;
+        let changes = [];
         globalThis.fetch = (url, options) => {
             if (failNextConfigRead && String(url).endsWith('/config/')) {
                 failNextConfigRead = false;
@@ -227,12 +228,16 @@ export async function driftCheckingBackend(t) {
         process.on('message', async ({ type, id, reset, failRead, liveJson } = {}) => {
             if (type !== 'test:drift') return;
             try {
-                if (reset) drift.resetConfigDrift();
+                if (reset) {
+                    drift.resetConfigDrift();
+                    changes = [];
+                    drift.onExternalConfigurationChange(change => { changes.push(change); });
+                }
                 if (failRead) failNextConfigRead = true;
                 if (liveJson !== undefined) process.env.CADDY_UI_HISTORY_LIVE_JSON = String(liveJson);
                 const deferred = getInstances().some(instance => hasUnsettledWrites(instance.adminUrl));
                 await drift.checkAllInstances();
-                process.send({ type: 'test:drift-result', id, state: drift.getConfigDriftState('default'), deferred,
+                process.send({ type: 'test:drift-result', id, state: drift.getConfigDriftState('default'), changes, deferred,
                     diagnostics: getRecentLogEntries().filter(entry => entry.message.startsWith('Configuration drift')).slice(-5) });
             } catch (error) {
                 process.send({ type: 'test:drift-result', id, error: error.name });

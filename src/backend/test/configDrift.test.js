@@ -41,7 +41,7 @@ process.env.HISTORY_PATH = historyRoot;
 afterAll(async () => { await rm(historyRoot, { recursive: true, force: true }); delete process.env.HISTORY_PATH; });
 const { changedPaths } = await import('../src/jsonDiff.js');
 const { configurationHistory: history } = await import('../src/configurationHistory.js');
-const { DRIFT_HISTORY_LIMIT, checkAllInstances, getConfigDriftState, onExternalConfigurationChange, recordLocalChange, resetConfigDrift } = await import('../src/configDrift.js');
+const { checkAllInstances, getConfigDriftState, onExternalConfigurationChange, recordLocalChange, resetConfigDrift } = await import('../src/configDrift.js');
 const announced = [];
 // resetConfigDrift also drops listeners, so each reset subscribes again.
 const resetDrift = () => {
@@ -55,7 +55,6 @@ const verified = { file: 'verified', live: 'verified' };
 
 let warn;
 let info;
-const changes = id => getConfigDriftState(id).changes;
 
 beforeEach(async () => {
     announced.length = 0;
@@ -131,6 +130,8 @@ describe('configuration drift detection', () => {
         }
         await checkAllInstances();
         await checkAllInstances();
+        expect(announced).toEqual([expect.objectContaining({ instanceId: alpha.id, representations })]);
+        expect(await history.list(beta.id)).toEqual([]);
         const entries = await history.list(alpha.id);
         expect(entries).toHaveLength(1);
         expect(entries[0]).toMatchObject({ actor: null, kind: 'external', instanceId: alpha.id, representations, hasFile: representations.includes('file') });
@@ -209,20 +210,6 @@ describe('configuration drift detection', () => {
     it('establishes a baseline at startup without reporting a change', () => {
         expect(info.mock.calls.filter(([message]) => message === 'Configuration baseline established')).toHaveLength(2);
         expect(announced).toHaveLength(0);
-        expect(changes('alpha')).toEqual([]);
-    });
-
-    it.each([
-        ['file', () => files.set(alpha.configPath, 'edited.example.com {\n}\n'), ['file']],
-        ['admin API', () => live.set(alpha.adminUrl, { apps: {} }), ['live']],
-        ['combined', () => { files.set(alpha.configPath, 'edited {\n}\n'); live.set(alpha.adminUrl, { apps: {} }); }, ['file', 'live']],
-    ])('detects a %s change and which representation changed', async (name, change, representations) => {
-        change();
-        await checkAllInstances();
-        expect(announced).toHaveLength(1);
-        expect(announced[0]).toMatchObject({ instanceId: 'alpha', representations });
-        expect(changes('alpha')).toHaveLength(1);
-        expect(changes('beta')).toEqual([]);
     });
 
     it('reports a repeated state once, a distinct later change again, and never adopts either', async () => {
@@ -234,7 +221,6 @@ describe('configuration drift detection', () => {
         files.set(alpha.configPath, 'second {\n}\n');
         await checkAllInstances();
         expect(announced).toHaveLength(2);
-        expect(changes('alpha').map(change => change.previous)).toEqual([expected, expected]);
         expect(getConfigDriftState('alpha').expected).toEqual(expected);
     });
 
@@ -282,7 +268,6 @@ describe('configuration drift detection', () => {
         await recordLocalChange(alpha, { content: 'local {\n}\n', verification: verified, verifyLive: async () => 'verified',
             expectLive: () => ({ apps: { local: true } }) });
         await checkAllInstances();
-        expect(announced).toHaveLength(0);
         expect(announced).toHaveLength(0);
     });
 
@@ -344,12 +329,7 @@ describe('configuration drift detection', () => {
         expect(announced).toHaveLength(0);
     });
 
-    it('bounds retained changes and drops removed instances', async () => {
-        for (let index = 0; index < DRIFT_HISTORY_LIMIT + 5; index++) {
-            files.set(alpha.configPath, `change-${index} {\n}\n`);
-            await checkAllInstances();
-        }
-        expect(changes('alpha')).toHaveLength(DRIFT_HISTORY_LIMIT);
+    it('forgets removed instances', async () => {
         instances.splice(0, instances.length, alpha);
         await checkAllInstances();
         expect(getConfigDriftState('beta')).toBeNull();
@@ -455,7 +435,7 @@ describe('scoped route expectations', () => {
         await checkAllInstances();
         await checkAllInstances();
         expect(announced).toHaveLength(0);
-        expect(changes(alpha.id)).toEqual([]);
+        expect(announced).toEqual([]);
     });
 
     it.each(routeCases)('preserves unrelated live drift after $operation (disk=$diskBacked, live=$status)', async options => {

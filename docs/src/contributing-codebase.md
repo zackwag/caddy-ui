@@ -85,7 +85,10 @@ Shared dev lint borrows backend ESLint and frontend rule configuration, so both
 application packages must be installed. It covers harness, integration, browser
 and playground code. Lifecycle/readiness unit tests need no Docker Engine.
 
-Publication-channel tests parse the release/edge/beta workflows and exercise version
+`release.yml`, `edge.yml` and `beta.yml` decide what to publish; `image.yml` builds and
+pushes one image for each of them, so change the build there.
+
+Publication-channel tests parse those workflows and exercise version
 recording with temporary files. They need only the dev dependencies and do not
 build or publish images. Run `npm run test:workflows` when changing those workflows.
 

@@ -225,7 +225,7 @@ export const scenarios = [
         setup: 'edit-label', keys: [...dashboardKeys(capture.scenarios.find(profile => profile.id === 'dashboard-online')), 'dashboard.labelPlaceholder',
             'dashboard.labelHint', 'common.cancel', 'common.save'] },
     { id: 'dashboard-label-saved', title: 'Dashboard: server label saved', kind: 'dashboard', profile: 'dashboard-online',
-        setup: 'label-saved', keys: ['dashboard.labelSaved'] },
+        setup: 'label-saved', remountOnTranslation: true, keys: ['dashboard.labelSaved'] },
     { id: 'dashboard-loading', title: 'Dashboard: waiting for status', kind: 'dashboard', profile: 'dashboard-online',
         loading: true, keys: ['common.loading'] },
 ];

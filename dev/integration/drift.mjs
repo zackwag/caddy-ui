@@ -29,7 +29,7 @@ test('real Caddy route mutations explain only their own changes in the drift mon
                 unavailableSamples++;
             }
             if (!result.deferred && !result.state.failing && (!expectedLive || result.state.expected.live === expectedLive)) {
-                return result.state;
+                return result.changes;
             }
             await delay(25, undefined, { signal: t.signal });
         } while (Date.now() < deadline);
@@ -65,9 +65,9 @@ test('real Caddy route mutations explain only their own changes in the drift mon
                 }
                 await mutate(operation, local['@id']);
                 await check();
-                const state = await check();
+                const changes = await check();
                 const label = `${operation}, disk=${diskBacked}, external=${external}`;
-                assert.deepEqual(state.changes.map(change => change.representations), external ? [['live']] : [], label);
+                assert.deepEqual(changes.map(change => change.representations), external ? [['live']] : [], label);
                 if (external) {
                     assert.equal((await caddyGet('/id/drift-other', adminUrl)).handle[0].body, 'external');
                     // Undo only the external edit. The local mutation remains,
@@ -78,9 +78,9 @@ test('real Caddy route mutations explain only their own changes in the drift mon
                     // report. Observe the clean state before changing it again,
                     // and exercise that contract with a one-shot read outage.
                     const reverted = await check(false, { expectedLive: revertedFingerprint, failRead: operation === 'remove' });
-                    assert.equal(reverted.changes.length, 1, label);
+                    assert.equal(reverted.length, 1, label);
                     await caddyPatch('/id/drift-other', { ...other, handle: [{ handler: 'static_response', body: 'external' }] }, adminUrl);
-                    assert.equal((await check()).changes.length, 2, label);
+                    assert.equal((await check()).length, 2, label);
                 }
             }
         }
@@ -93,7 +93,7 @@ test('real Caddy route mutations explain only their own changes in the drift mon
         await check(true);
         await stack.harness.writeConfig('alpha', original + '\n# external edit\n');
         await mutate('replace', local['@id']);
-        assert.deepEqual((await check()).changes.map(change => change.representations), [['file']]);
-        assert.equal((await check()).changes.length, 1);
+        assert.deepEqual((await check()).map(change => change.representations), [['file']]);
+        assert.equal((await check()).length, 1);
     });
 });
