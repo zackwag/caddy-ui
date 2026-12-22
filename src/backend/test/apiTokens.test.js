@@ -170,7 +170,7 @@ describe('scoped read-only integration tokens', () => {
     });
 
     it.each([
-        { scopes: [] }, { scopes: ['status:write'] }, { scopes: ['status:read', 'status:read'] },
+        { scopes: [] }, { scopes: ['status:write'] }, { scopes: ['management'] }, { scopes: ['status:read', 'status:read'] },
         { instanceIds: [] }, { instanceIds: ['missing'] }, { instanceIds: ['*'] },
         { expiresInDays: 0 }, { expiresInDays: 366 }, { name: ' ' },
     ])('rejects invalid or broadened permissions %j', async updates => {
@@ -195,5 +195,13 @@ describe('scoped read-only integration tokens', () => {
         const restarted = createAuthStore(f.path);
         await restarted.loadAuth();
         expect(restarted.verifyApiToken(issued.token)).toBeNull();
+    });
+
+    it('tokens cannot reach application-wide routes, even beside a session', async () => {
+        const f = await fixture();
+        const issued = await f.issue();
+        expect((await bearer(f.url, issued.token, '/application', { method: 'PUT' })).status).toBe(403);
+        expect((await f.client.request('/application', { method: 'PUT', headers: { Authorization: 'Bearer ' + issued.token } })).status).toBe(403);
+        expect((await f.client.request('/application', { method: 'PUT' })).status).toBe(200);
     });
 });

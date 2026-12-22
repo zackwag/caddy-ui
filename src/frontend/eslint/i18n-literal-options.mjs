@@ -45,6 +45,8 @@ export default {
             '^sort\\.(header|icon)$',
             '^document\\.createElement$',
             '^window\\.open$',
+            // Query parameters are read by their name.
+            '^params\\.get$',
         ],
     },
 

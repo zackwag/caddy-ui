@@ -7,7 +7,7 @@ import { notificationsFixture } from './fixtures/notifications.mjs';
 const { sendWebhook } = vi.hoisted(() => ({ sendWebhook: vi.fn() }));
 vi.mock('../src/webhookTransport.js', () => ({ sendWebhook }));
 const instances = vi.hoisted(() => []);
-vi.mock('../src/instances.js', () => ({ getInstances: () => instances }));
+vi.mock('../src/instances.js', () => ({ getInstances: () => instances, getLocalInstances: () => instances }));
 const { listCertificates } = vi.hoisted(() => ({ listCertificates: vi.fn() }));
 vi.mock('../src/certificates.js', async importOriginal => ({ ...await importOriginal(), listCertificates }));
 const { getUpdateInfo } = vi.hoisted(() => ({ getUpdateInfo: vi.fn() }));

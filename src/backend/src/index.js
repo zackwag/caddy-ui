@@ -1,11 +1,12 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { loadCustomThemes } from './customThemes.js';
-import { getInstances, loadInstances, onInstanceRemoved, onInstanceSaved, storedInstanceIds } from './instances.js';
+import { getInstances, isRemoteInstance, loadInstances, onInstanceRemoved, onInstanceSaved, storedInstanceIds } from './instances.js';
 import logger from './logger.js';
 import { diagnosticMiddleware, errorHandler } from './errorReporting.js';
+import { errorDefinition } from './errorRegistry.js';
 import { parseExternalUrls } from './externalUrls.js';
-import { authMiddleware, initializeAuthentication } from './middleware/auth.js';
+import { authMiddleware, initializeAuthentication, sessionMiddleware } from './middleware/auth.js';
 import { createCrossSiteMiddleware, misnamedExternalUrlVariables } from './middleware/crossSite.js';
 import { createCsrfMiddleware } from './middleware/csrf.js';
 import { createApiTokenMiddleware } from './middleware/apiToken.js';
@@ -36,13 +37,19 @@ import { claimSavedMaintenance, loadMaintenance, releaseInstanceMaintenance, ret
 import { forgetInstanceChecks, onCheckResults, startMonitoring } from './monitoring.js';
 import { claimNotes, cleanupOrphanedNotes, retryNoteClaims } from './noteOwners.js';
 import { loadRouteNotes, releaseInstanceNotes } from './routeNotes.js';
-import { loadServerNames, removeInstanceServerNames } from './serverNames.js';
+import { getAllServerNames, loadServerNames, removeInstanceServerNames } from './serverNames.js';
 import { loadSettings } from './settings.js';
 import { initUptimeHistory } from './uptimeHistory.js';
 import { getUpdateInfo, noteFrontendVersion, startUpdateCheck } from './updateCheck.js';
 import { forgetConfigDrift, onExternalConfigurationChange, startConfigDriftMonitor } from './configDrift.js';
 import { createProxyTrust } from './trustedProxies.js';
 import { getAvailableFonts, getEnabledLanguages } from './languages.js';
+import { remoteSessions } from './remoteSessions.js';
+import { AppError } from './AppError.js';
+import { federationMiddleware } from './middleware/federation.js';
+import { createFederationSessions, parseFederationCentrals } from './federationSessions.js';
+import { createFederationRouter, exchangeFederationCode, revokeFederationSession } from './routes/federation.js';
+import { BACKEND_ID, FEDERATION_HEADER } from './federationTransport.js';
 
 // Read once here and passed to what depends on them
 const externalUrl = process.env.CADDY_UI_EXTERNAL_URL;
@@ -60,7 +67,10 @@ app.use((req, res, next) => {
     const start = Date.now();
     res.on('finish', () => {
         const elapsed = Date.now() - start;
-        const level = res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
+        // A registered failure logs at its own level, so an expected state, such as a
+        // remote that needs a sign-in, doesn't warn on every status poll.
+        const appError = res.locals.appError;
+        const level = appError ? errorDefinition(appError.code).level : res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info';
         logger[level](`${req.method} ${req.diagnosticPath}`, {
             status: res.statusCode,
             elapsed,
@@ -107,7 +117,17 @@ for (const name of misnamedExternalUrlVariables(process.env)) {
     logger.warn(`${name} is set but ignored. Rename it to CADDY_UI_EXTERNAL_URL; until then, browser sign-in over plain HTTP is rejected.`);
 }
 app.use('/api', createCrossSiteMiddleware(externalUrl));
-app.use('/api', createApiTokenMiddleware(authentication));
+// Central caddy/ui backends this one lets an administrator approve, from CADDY_UI_FEDERATION_CENTRALS.
+const federationSessions = createFederationSessions({ centrals: parseFederationCentrals(process.env.CADDY_UI_FEDERATION_CENTRALS) });
+authentication.sessions.onAllSessionsRevoked(() => federationSessions.revokeAll());
+authentication.sessions.onSessionEnded(id => remoteSessions.endSession(id));
+
+// A federated request from this backend to itself would proxy forever.
+app.use('/api', (req, res, next) => next(req.get(FEDERATION_HEADER) === BACKEND_ID ? new AppError('REMOTE_LOOP') : undefined));
+app.use('/api', createApiTokenMiddleware(authentication, federationSessions));
+// Cookie-free calls from a central backend: the code and the session token are the credentials.
+app.post('/api/federation/sessions', authLimiter, exchangeFederationCode(federationSessions));
+app.delete('/api/federation/sessions/current', revokeFederationSession(federationSessions));
 app.use('/api', createCsrfMiddleware(authentication.sessions));
 
 app.use('/api/auth', authLimiter, authRouter);
@@ -120,14 +140,18 @@ app.get('/api/version', (req, res) => {
     res.json({ version: APP_VERSION, update: getUpdateInfo({ backend: APP_VERSION, frontend }) });
 });
 
-// Instance, settings, custom-theme and notification routes require auth but not instance middleware
-app.use('/api/instances', authMiddleware, instancesRouter);
-app.use('/api/settings', authMiddleware, settingsRouter);
-app.use('/api/custom-themes', authMiddleware, customThemesRouter);
+// Instance, settings, custom-theme and notification routes require a session but not instance middleware
+app.use('/api/instances', sessionMiddleware, instancesRouter);
+app.use('/api/federation', sessionMiddleware, createFederationRouter(federationSessions, remoteSessions));
+// GET /api/server-names/all -- labels for every instance, keyed by instance ID. Application-wide,
+// so it's mounted ahead of the instance middleware and never forwarded to a remote instance's backend.
+app.get('/api/server-names/all', sessionMiddleware, (req, res) => res.json(getAllServerNames()));
+app.use('/api/settings', sessionMiddleware, settingsRouter);
+app.use('/api/custom-themes', sessionMiddleware, customThemesRouter);
 // Notification settings cover every instance, so they work with none configured
-app.use('/api/notifications', authMiddleware, notificationsRouter);
+app.use('/api/notifications', sessionMiddleware, notificationsRouter);
 // Covers application-wide actions and every instance's, including removed ones
-app.use('/api/audit', authMiddleware, auditRouter);
+app.use('/api/audit', sessionMiddleware, auditRouter);
 
 // GET /api/languages -- always public, non-sensitive
 app.get('/api/languages', (req, res) => res.json({
@@ -136,17 +160,23 @@ app.get('/api/languages', (req, res) => res.json({
 }));
 // caddy/ui application logs are global and must remain available even when
 // there is no valid Caddy instance to attach to the request.
-app.use('/api/logs/app', authMiddleware, appLogsRouter);
+app.use('/api/logs/app', sessionMiddleware, appLogsRouter);
 
 // Metrics reads are public if CADDY_UI_PUBLIC_METRICS=true, otherwise they
 // require auth. Configuring metrics always does.
 const metricsAuth = publicMetrics ? [] : [authMiddleware];
-app.get('/api/metrics/raw', metricsAuth, instanceMiddleware, rawMetrics);
-app.get('/api/metrics', metricsAuth, instanceMiddleware, metricsSummary);
+// Public metrics cover this backend's own Caddy. A remote's are read with its
+// management token, so they still need a session or a token for that instance.
+const remoteMetricsAuth = (req, res, next) => (publicMetrics && isRemoteInstance(req.instance) ? authMiddleware(req, res, next) : next());
+app.get('/api/metrics/raw', metricsAuth, instanceMiddleware, remoteMetricsAuth, federationMiddleware, rawMetrics);
+app.get('/api/metrics', metricsAuth, instanceMiddleware, remoteMetricsAuth, federationMiddleware, metricsSummary);
 
 // All other /api/* routes require a session, then a valid instance.
 // Auth runs first so unauthenticated callers can't probe which instance ids exist.
 app.use('/api', authMiddleware, instanceMiddleware);
+
+// Remote instances are proxied to their backend; local instances proceed to feature routers.
+app.use('/api', federationMiddleware);
 
 app.use('/api/caddyfile', caddyfileRouter);
 app.use('/api/routes', routesRouter);
@@ -170,7 +200,7 @@ await loadRouteNotes();
 await initCaddyfileTitles();
 await loadCustomThemes();
 await initUptimeHistory();
-for (const release of [forgetInstanceNotifications, forgetInstanceChecks, forgetConfigDrift, removeInstanceServerNames, releaseInstanceMaintenance, releaseInstanceNotes]) {
+for (const release of [forgetInstanceNotifications, forgetInstanceChecks, forgetConfigDrift, removeInstanceServerNames, releaseInstanceMaintenance, releaseInstanceNotes, remoteSessions.forgetInstance]) {
     onInstanceRemoved(release);
 }
 // Saving an instance can make the owner of saved legacy state provable. Not

@@ -62,6 +62,13 @@ export const ERROR_REGISTRY = Object.freeze({
     CONFLICT: { status: 409, level: 'warn' },
     UPSTREAM_UNAVAILABLE: { status: 502, level: 'error' },
     BACKEND_URL_UNKNOWN: { status: 503, level: 'error' },
+    REMOTE_UNAVAILABLE: { status: 502, level: 'error' },
+    REMOTE_AUTH_FAILED: { status: 502, level: 'warn' },
+    REMOTE_REQUEST_FAILED: { status: 502, level: 'error' },
+    REMOTE_LOOP: { status: 508, level: 'warn' },
+    REMOTE_SIGN_IN_REQUIRED: { status: 403, level: 'info' },
+    FEDERATION_CLIENT_NOT_ALLOWED: { status: 403, level: 'warn' },
+    FEDERATION_CODE_INVALID: { status: 400, level: 'warn' },
     NO_INSTANCES: { status: 503, level: 'warn' },
 });
 

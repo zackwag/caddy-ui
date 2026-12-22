@@ -62,7 +62,9 @@ function normalizeInstance(instance) {
     return {
         id: instance.id,
         name: typeof instance.name === 'string' && instance.name ? instance.name : instance.id,
-        adminUrl: checked('adminUrl', validateUrl),
+        // Remote instances use backendUrl as the admin URL placeholder since
+        // the proxy handles all communication with Caddy through the remote backend.
+        adminUrl: checked(instance.backendUrl ? 'backendUrl' : 'adminUrl', validateUrl),
         configPath: checked('configPath', value => validatePath(value ?? INSTANCE_DEFAULTS.configPath)),
         logPath: checked('logPath', value => validatePath(value ?? INSTANCE_DEFAULTS.logPath)),
         logSource: containerName ? logSource : 'file',
@@ -71,7 +73,14 @@ function normalizeInstance(instance) {
         serverName: checkedName(instance.serverName || INSTANCE_DEFAULTS.serverName, 'serverName'),
         // Optional: where the editor finds {$VAR} names besides the container's environment.
         envPath: checked('envPath', value => value ? validatePath(value) : ''),
+        // Federation: a remote caddy-ui backend URL and which instance on it to manage.
+        backendUrl: instance.backendUrl ? checked('backendUrl', validateUrl) : '',
+        remoteInstanceId: typeof instance.remoteInstanceId === 'string' ? instance.remoteInstanceId : '',
     };
+}
+
+export function isRemoteInstance(instance) {
+    return Boolean(instance.backendUrl);
 }
 
 function buildDefaultInstance() {
@@ -131,6 +140,12 @@ export function loadInstances() {
 
 export function getInstances() {
     return store.get().instances;
+}
+
+// Instances whose Caddy this backend reaches itself. A remote instance's own
+// backend monitors it, and its paths and container name mean nothing here.
+export function getLocalInstances() {
+    return getInstances().filter(instance => !isRemoteInstance(instance));
 }
 
 // Whether getInstances() is every instance there is. When it isn't (an entry

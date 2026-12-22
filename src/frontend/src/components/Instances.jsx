@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { REFRESH_INTERVAL_MS, useLoad } from "../hooks/usePoll.js";
 import { INSTANCE_DEFAULTS } from "../settings.js";
 import { apiFetch, clearInstanceId, getInstanceId } from "../utils/api.js";
+import { signInToRemote } from "../utils/remoteSignIn.js";
 import Modal from "./Modal.jsx";
 import Select from "./Select.jsx";
 import StatusDot from "./StatusDot.jsx";
@@ -11,9 +12,9 @@ import StatusDot from "./StatusDot.jsx";
 const ADMIN_URL_PLACEHOLDER = "http://caddy:2019";
 
 // A blank container name means local mode
-const EMPTY_FORM = { name: "", adminUrl: "", containerName: "", envPath: "", ...INSTANCE_DEFAULTS };
+const EMPTY_FORM = { name: "", adminUrl: "", containerName: "", envPath: "", backendUrl: "", remoteInstanceId: "", ...INSTANCE_DEFAULTS };
 
-export default function Instances({ toast, confirm, onInstancesChange, instanceStatus }) {
+export default function Instances({ toast, confirm, onInstancesChange, instanceStatus, signInRequired }) {
     const { t } = useTranslation();
     const [instances, setInstances] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -70,7 +71,8 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
     }, []);
 
     useEffect(() => {
-        for (const inst of instances) {
+        // A remote instance's backend URL isn't a Caddy admin API: its own caddy/ui checks its servers.
+        for (const inst of instances.filter(entry => !entry.backendUrl)) {
             apiFetch(`/instances/servers?adminUrl=${encodeURIComponent(inst.adminUrl)}`)
                 .then(ids => setLiveServerIds(m => ({ ...m, [inst.id]: ids })))
                 .catch(() => { });
@@ -132,8 +134,14 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
     // blank means local mode
     const openEdit = (inst) => openForm(inst.id, Object.fromEntries(Object.entries(EMPTY_FORM).map(([key, fallback]) => [key, inst[key] || fallback])));
 
+    const isRemote = form.backendUrl?.trim() ? true : false;
+
     const save = async () => {
-        if (!form.name.trim() || !form.adminUrl.trim()) {
+        if (isRemote && !form.name.trim()) {
+            toast.failure(t("instances.nameAndBackendRequired"));
+            return;
+        }
+        if (!isRemote && (!form.name.trim() || !form.adminUrl.trim())) {
             toast.failure(t("instances.nameAndAdminRequired"));
             return;
         }
@@ -224,47 +232,67 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                                 <StatusDot online={instanceStatus[inst.id]} />
                                 <span style={{ fontFamily: "var(--mono)", fontWeight: 500, fontSize: 14 }}>{inst.name}</span>
                                 <span className="badge badge-muted">{inst.id}</span>
+                                {inst.backendUrl && <span className="badge badge-blue">{t("instances.remote")}</span>}
                             </div>
                             <div className="btn-row">
+                                {signInRequired[inst.id] && <button className="btn btn-primary btn--sm" onClick={() => signInToRemote(inst.id).catch(toast.error)}>{t("federation.signIn")}</button>}
                                 <button className="btn btn-ghost btn--sm" onClick={() => openEdit(inst)}>{t("instances.edit")}</button>
                                 <button className="btn btn-danger btn--sm" onClick={() => remove(inst)}>{t("instances.remove")}</button>
                             </div>
                         </div>
                         <div className="instance-details-grid">
-                            <div>
-                                <span className="field-label">{t("instances.adminUrl")}</span>
-                                <div className="data-val mono">{inst.adminUrl}</div>
-                            </div>
-                            <div>
-                                <span className="field-label">{t("instances.container")}</span>
-                                <div className="data-val mono">{inst.containerName || t("instances.local")}</div>
-                            </div>
-                            <div>
-                                <span className="field-label">{t("instances.configPath")}</span>
-                                <div className="data-val mono">{inst.configPath}</div>
-                            </div>
-                            <div>
-                                <span className="field-label">{t("instances.newRoutesGoTo")}</span>
-                                <div className="data-val mono">
-                                    {serverLabel(inst.id, inst.serverName || EMPTY_FORM.serverName)}
-                                    {liveServerIds[inst.id] && !liveServerIds[inst.id].includes(inst.serverName || EMPTY_FORM.serverName) && (
-                                        <span className="badge badge-red" style={{ marginLeft: 8 }} title={t("instances.notInCaddyHint")}>{t("instances.notInCaddy")}</span>
+                            {inst.backendUrl ? (
+                                <>
+                                    <div>
+                                        <span className="field-label">{t("instances.backendUrl")}</span>
+                                        <div className="data-val mono">{inst.backendUrl}</div>
+                                    </div>
+                                    {inst.remoteInstanceId && (
+                                        <div>
+                                            <span className="field-label">{t("instances.remoteInstanceId")}</span>
+                                            <div className="data-val mono">{inst.remoteInstanceId}</div>
+                                        </div>
                                     )}
-                                </div>
-                            </div>
-                            <div>
-                                <span className="field-label">{t(inst.logSource === "container" ? "instances.logSource" : "instances.logPath")}</span>
-                                <div className="data-val mono">{inst.logSource === "container" ? t("instances.logSourceContainer") : inst.logPath}</div>
-                            </div>
-                            <div>
-                                <span className="field-label">{t("instances.dataPath")}</span>
-                                <div className="data-val mono">{inst.dataPath}</div>
-                            </div>
-                            {inst.envPath && (
-                                <div>
-                                    <span className="field-label">{t("instances.envPath")}</span>
-                                    <div className="data-val mono">{inst.envPath}</div>
-                                </div>
+                                    <div className="hint" style={{ gridColumn: "1 / -1" }}>{t("instances.remoteHint")}</div>
+                                </>
+                            ) : (
+                                <>
+                                    <div>
+                                        <span className="field-label">{t("instances.adminUrl")}</span>
+                                        <div className="data-val mono">{inst.adminUrl}</div>
+                                    </div>
+                                    <div>
+                                        <span className="field-label">{t("instances.container")}</span>
+                                        <div className="data-val mono">{inst.containerName || t("instances.local")}</div>
+                                    </div>
+                                    <div>
+                                        <span className="field-label">{t("instances.configPath")}</span>
+                                        <div className="data-val mono">{inst.configPath}</div>
+                                    </div>
+                                    <div>
+                                        <span className="field-label">{t("instances.newRoutesGoTo")}</span>
+                                        <div className="data-val mono">
+                                            {serverLabel(inst.id, inst.serverName || EMPTY_FORM.serverName)}
+                                            {liveServerIds[inst.id] && !liveServerIds[inst.id].includes(inst.serverName || EMPTY_FORM.serverName) && (
+                                                <span className="badge badge-red" style={{ marginLeft: 8 }} title={t("instances.notInCaddyHint")}>{t("instances.notInCaddy")}</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <span className="field-label">{t(inst.logSource === "container" ? "instances.logSource" : "instances.logPath")}</span>
+                                        <div className="data-val mono">{inst.logSource === "container" ? t("instances.logSourceContainer") : inst.logPath}</div>
+                                    </div>
+                                    <div>
+                                        <span className="field-label">{t("instances.dataPath")}</span>
+                                        <div className="data-val mono">{inst.dataPath}</div>
+                                    </div>
+                                    {inst.envPath && (
+                                        <div>
+                                            <span className="field-label">{t("instances.envPath")}</span>
+                                            <div className="data-val mono">{inst.envPath}</div>
+                                        </div>
+                                    )}
+                                </>
                             )}
                         </div>
                     </div>
@@ -287,7 +315,7 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
             </div>
 
             {editing && (
-                <Modal title={editing === "new" ? t("instances.addInstance") : t("instances.editInstance")} style={{ width: 520 }} onClose={() => setEditing(null)}
+                <Modal className="instance-modal" title={editing === "new" ? t("instances.addInstance") : t("instances.editInstance")} style={{ width: 520 }} onClose={() => setEditing(null)}
                     dirty={Object.keys(form).some(key => form[key] !== openedForm[key])}>
 
                     <div className="field">
@@ -301,98 +329,124 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                     </div>
 
                     <div className="field">
-                        <label>{t("instances.adminUrl")}</label>
+                        <label>{t("instances.backendUrl")}</label>
                         <input
-                            value={form.adminUrl}
-                            onChange={e => update({ adminUrl: e.target.value })}
-                            placeholder={ADMIN_URL_PLACEHOLDER}
+                            value={form.backendUrl}
+                            onChange={e => update({ backendUrl: e.target.value })}
+                            placeholder={t("instances.backendUrlPlaceholder")}
                         />
+                        <div className="hint" style={{ marginTop: 4 }}>{t("instances.backendUrlHint")}</div>
                     </div>
 
-                    <div className="modal-section-divider" />
-
-                    <div className="instance-form-grid">
-                        <div className="field">
-                            <label>{t("instances.containerName")}</label>
-                            <input
-                                value={form.containerName}
-                                onChange={e => update({ containerName: e.target.value })}
-                                placeholder={t("instances.localModePlaceholder")}
-                            />
-                            <div className="hint" style={{ marginTop: 4 }}>{t("instances.localModeHint")}</div>
-                        </div>
-                        <div className="field">
-                            <label>{t("instances.newRoutesGoTo")}</label>
-                            {serverIds?.length ? (
-                                <Select value={form.serverName} onChange={e => update({ serverName: e.target.value })}>
-                                    {!serverIds.includes(form.serverName) && (
-                                        <option value={form.serverName}>{form.serverName || t("instances.none")} ({t("instances.notInCaddy")})</option>
-                                    )}
-                                    {serverIds.map(id => <option key={id} value={id}>{serverLabel(editing, id)}</option>)}
-                                </Select>
-                            ) : (
+                    {isRemote ? (
+                        <>
+                            <div className="field">
+                                <label>{t("instances.remoteInstanceId")}</label>
                                 <input
-                                    value={form.serverName}
-                                    onChange={e => update({ serverName: e.target.value })}
-                                    placeholder={EMPTY_FORM.serverName}
+                                    value={form.remoteInstanceId}
+                                    onChange={e => update({ remoteInstanceId: e.target.value })}
+                                    placeholder={t("instances.remoteInstanceIdPlaceholder")}
                                 />
-                            )}
-                            <div className="hint" style={{ marginTop: 4 }}>
-                                {t("instances.serverHint")}
+                                <div className="hint" style={{ marginTop: 4 }}>{t("instances.remoteInstanceIdHint")}</div>
                             </div>
-                        </div>
-                    </div>
+                        </>
+                    ) : (
+                        <>
+                            <div className="field">
+                                <label>{t("instances.adminUrl")}</label>
+                                <input
+                                    value={form.adminUrl}
+                                    onChange={e => update({ adminUrl: e.target.value })}
+                                    placeholder={ADMIN_URL_PLACEHOLDER}
+                                />
+                            </div>
 
-                    <div className="field">
-                        <label>{t("instances.caddyfilePath")}</label>
-                        <input
-                            value={form.configPath}
-                            onChange={e => update({ configPath: e.target.value })}
-                            placeholder={EMPTY_FORM.configPath}
-                        />
-                    </div>
+                            <div className="modal-section-divider" />
 
-                    {/* Local mode has no container output, so it always reads the log file */}
-                    {form.containerName && (
-                        <div className="field">
-                            <label htmlFor="instance-log-source">{t("instances.logSource")}</label>
-                            <Select id="instance-log-source" value={form.logSource} onChange={e => update({ logSource: e.target.value })}>
-                                <option value="file">{t("instances.logSourceFile")}</option>
-                                <option value="container">{t("instances.logSourceContainer")}</option>
-                            </Select>
-                            <div className="hint" style={{ marginTop: 4 }}>{t("instances.logSourceHint")}</div>
-                        </div>
+                            <div className="instance-form-grid">
+                                <div className="field">
+                                    <label>{t("instances.containerName")}</label>
+                                    <input
+                                        value={form.containerName}
+                                        onChange={e => update({ containerName: e.target.value })}
+                                        placeholder={t("instances.localModePlaceholder")}
+                                    />
+                                    <div className="hint" style={{ marginTop: 4 }}>{t("instances.localModeHint")}</div>
+                                </div>
+                                <div className="field">
+                                    <label>{t("instances.newRoutesGoTo")}</label>
+                                    {serverIds?.length ? (
+                                        <Select value={form.serverName} onChange={e => update({ serverName: e.target.value })}>
+                                            {!serverIds.includes(form.serverName) && (
+                                                <option value={form.serverName}>{form.serverName || t("instances.none")} ({t("instances.notInCaddy")})</option>
+                                            )}
+                                            {serverIds.map(id => <option key={id} value={id}>{serverLabel(editing, id)}</option>)}
+                                        </Select>
+                                    ) : (
+                                        <input
+                                            value={form.serverName}
+                                            onChange={e => update({ serverName: e.target.value })}
+                                            placeholder={EMPTY_FORM.serverName}
+                                        />
+                                    )}
+                                    <div className="hint" style={{ marginTop: 4 }}>
+                                        {t("instances.serverHint")}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="field">
+                                <label>{t("instances.caddyfilePath")}</label>
+                                <input
+                                    value={form.configPath}
+                                    onChange={e => update({ configPath: e.target.value })}
+                                    placeholder={EMPTY_FORM.configPath}
+                                />
+                            </div>
+
+                            {/* Local mode has no container output, so it always reads the log file */}
+                            {form.containerName && (
+                                <div className="field">
+                                    <label htmlFor="instance-log-source">{t("instances.logSource")}</label>
+                                    <Select id="instance-log-source" value={form.logSource} onChange={e => update({ logSource: e.target.value })}>
+                                        <option value="file">{t("instances.logSourceFile")}</option>
+                                        <option value="container">{t("instances.logSourceContainer")}</option>
+                                    </Select>
+                                    <div className="hint" style={{ marginTop: 4 }}>{t("instances.logSourceHint")}</div>
+                                </div>
+                            )}
+
+                            {(!form.containerName || form.logSource === "file") && (
+                                <div className="field">
+                                    <label>{t("instances.logPath")}</label>
+                                    <input
+                                        value={form.logPath}
+                                        onChange={e => update({ logPath: e.target.value })}
+                                        placeholder={EMPTY_FORM.logPath}
+                                    />
+                                </div>
+                            )}
+
+                            <div className="field">
+                                <label>{t("instances.dataPath")}</label>
+                                <input
+                                    value={form.dataPath}
+                                    onChange={e => update({ dataPath: e.target.value })}
+                                    placeholder={EMPTY_FORM.dataPath}
+                                />
+                            </div>
+
+                            <div className="field">
+                                <label>{t("instances.envPath")}</label>
+                                <input
+                                    value={form.envPath}
+                                    onChange={e => update({ envPath: e.target.value })}
+                                    placeholder={t("instances.envPathPlaceholder")}
+                                />
+                                <div className="hint" style={{ marginTop: 4 }}>{t("instances.envPathHint")}</div>
+                            </div>
+                        </>
                     )}
-
-                    {(!form.containerName || form.logSource === "file") && (
-                        <div className="field">
-                            <label>{t("instances.logPath")}</label>
-                            <input
-                                value={form.logPath}
-                                onChange={e => update({ logPath: e.target.value })}
-                                placeholder={EMPTY_FORM.logPath}
-                            />
-                        </div>
-                    )}
-
-                    <div className="field">
-                        <label>{t("instances.dataPath")}</label>
-                        <input
-                            value={form.dataPath}
-                            onChange={e => update({ dataPath: e.target.value })}
-                            placeholder={EMPTY_FORM.dataPath}
-                        />
-                    </div>
-
-                    <div className="field">
-                        <label>{t("instances.envPath")}</label>
-                        <input
-                            value={form.envPath}
-                            onChange={e => update({ envPath: e.target.value })}
-                            placeholder={t("instances.envPathPlaceholder")}
-                        />
-                        <div className="hint" style={{ marginTop: 4 }}>{t("instances.envPathHint")}</div>
-                    </div>
 
                     <div className="btn-row flex-end">
                         <button className="btn btn-ghost" onClick={() => setEditing(null)}>{t("common.cancel")}</button>

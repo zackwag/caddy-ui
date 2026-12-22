@@ -3,7 +3,14 @@ import { apiTokenScope } from '../apiTokenPolicy.js';
 import { DEFAULT_INSTANCE_ID, getInstances } from '../instances.js';
 import { sendAppError } from '../errorReporting.js';
 
-export function createApiTokenMiddleware(service) {
+// A federation session, approved on this backend's own page, acts for the
+// administrator on one instance with the same reach as a management token.
+function federationToken(federation, value) {
+    const session = federation?.verify(value);
+    return session && { id: session.id, name: session.client, scopes: ['management'], instanceIds: [session.instanceId], federation: { client: session.client } };
+}
+
+export function createApiTokenMiddleware(service, federation) {
     return (req, res, next) => {
         if (req.headers.authorization === undefined) {
             return next();
@@ -17,12 +24,13 @@ export function createApiTokenMiddleware(service) {
             // A supplied Bearer header constrains the request even when a
             // valid administrator cookie is also present. No credential fallback.
             const count = (req.rawHeaders || []).filter((value, i) => i % 2 === 0 && value.toLowerCase() === 'authorization').length;
-            const match = typeof req.headers.authorization === 'string' && /^Bearer (cui_[A-Za-z0-9_-]{43})$/i.exec(req.headers.authorization);
-            const token = count > 1 || !match ? null : service.verifyApiToken(match[1]);
+            const match = typeof req.headers.authorization === 'string' && /^Bearer (cu[if]_[A-Za-z0-9_-]{43})$/i.exec(req.headers.authorization);
+            const token = count > 1 || !match ? null
+                : match[1].startsWith('cuf_') ? federationToken(federation, match[1]) : service.verifyApiToken(match[1]);
             if (!token) {
                 throw new AppError('UNAUTHORIZED');
             }
-            const scope = apiTokenScope(req.method, req.path);
+            const scope = apiTokenScope(req.method, req.path, token.scopes);
             if (!scope || !token.scopes.includes(scope)) {
                 throw new AppError('FORBIDDEN');
             }

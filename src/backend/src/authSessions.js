@@ -12,10 +12,17 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 // requests can never lock the administrator out.
 export function createAuthSessions({ secure = false, now = Date.now, limit = 2048, anonymousLimit = 1024 } = {}) {
     const sessions = new Map();
+    const endListeners = new Set();
+    const revokeAllListeners = new Set();
 
     function remove(id, except) {
         const session = sessions.get(id);
         sessions.delete(id);
+        if (session) {
+            for (const listener of endListeners) {
+                listener(id);
+            }
+        }
         for (const connection of session?.connections || []) {
             if (connection !== except) {
                 connection.end();
@@ -85,11 +92,24 @@ export function createAuthSessions({ secure = false, now = Date.now, limit = 204
         for (const id of [...sessions.keys()]) {
             remove(id, except);
         }
+        for (const listener of revokeAllListeners) {
+            listener();
+        }
     }
 
     return {
         readSession, createSession, revokeSession,
         revokeAllSessions,
+        // Called with a session's id whenever it ends: sign-out, expiry or revocation.
+        onSessionEnded(listener) {
+            endListeners.add(listener);
+            return () => endListeners.delete(listener);
+        },
+        // Called when every session is revoked, such as after a credential change.
+        onAllSessionsRevoked(listener) {
+            revokeAllListeners.add(listener);
+            return () => revokeAllListeners.delete(listener);
+        },
         // Signs every browser out, and this one back in: changing how the
         // administrator signs in ends sessions and streams opened before it.
         replaceAllSessions(req, res) {

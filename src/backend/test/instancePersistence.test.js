@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const instance = id => ({
     id, name: id, adminUrl: `http://${id}:2019`, configPath: '/etc/caddy/Caddyfile',
     logPath: '/var/log/caddy/access.log', logSource: 'file', dataPath: '/data/caddy', containerName: '', serverName: 'srv0', envPath: '',
+    backendUrl: '', remoteInstanceId: '',
 });
 
 let directory, file, instances;
@@ -150,6 +151,7 @@ describe('stored instances', () => {
         expect(loaded).toEqual({
             id: 'alpha', name: 'alpha', adminUrl: 'http://caddy:2019', configPath: '/etc/caddy/Caddyfile',
             logPath: '/var/log/caddy/access.log', logSource: 'file', dataPath: '/data/caddy', containerName: 'caddy', serverName: 'srv0', envPath: '',
+            backendUrl: '', remoteInstanceId: '',
         });
         expect(instances.getInstance('alpha')).toBe(loaded);
     });

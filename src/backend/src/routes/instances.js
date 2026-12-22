@@ -2,20 +2,62 @@ import { Router } from 'express';
 import { caddyGet, isCaddyOnline } from '../caddy.js';
 import { discoverCaddyContainers } from '../dockerDiscovery.js';
 import { audited } from '../auditLog.js';
-import { addInstance, generateId, getInstances, removeInstance, serverIdsFromConfig, updateInstance } from '../instances.js';
+import { addInstance, generateId, getInstances, isRemoteInstance, removeInstance, serverIdsFromConfig, updateInstance } from '../instances.js';
+import { centralSessionId, remoteSessions } from '../remoteSessions.js';
+import { federationFetch, resolveBackendDestination } from '../federationTransport.js';
 import { AppError, asAppError } from '../AppError.js';
 import { validateUrl } from '../validation.js';
 
 const router = Router();
+
+// The sidebar polls every instance's status together: one slow remote mustn't hold up the rest.
+const REMOTE_STATUS_TIMEOUT_MS = 3000;
+
+// Refuses a backend URL that leads back to this backend. A remote that can't
+// be reached is still accepted: it may be offline while it's being enrolled.
+async function checkRemoteDestination(backendUrl) {
+    await resolveBackendDestination(backendUrl);
+    let response;
+    try {
+        response = await federationFetch(backendUrl, '/version', { signal: AbortSignal.timeout(REMOTE_STATUS_TIMEOUT_MS) });
+    } catch {
+        return;
+    }
+    if (response.status === 508) {
+        throw new AppError('REMOTE_LOOP', { context: { field: 'backendUrl' } });
+    }
+}
 
 // GET /api/instances
 router.get('/', (req, res) => {
     res.json(getInstances());
 });
 
-// GET /api/instances/status -- online/offline for each instance
+// GET /api/instances/status -- online/offline for each instance. A remote this
+// browser session hasn't signed in to, or whose session ended, needs a sign-in.
 router.get('/status', async (req, res) => {
-    res.json(await Promise.all(getInstances().map(async ({ id, adminUrl }) => ({ id, online: await isCaddyOnline(adminUrl) }))));
+    const sessionId = centralSessionId(req);
+    res.json(await Promise.all(getInstances().map(async (instance) => {
+        if (!isRemoteInstance(instance)) {
+            return { id: instance.id, online: await isCaddyOnline(instance.adminUrl), remote: false };
+        }
+        const token = remoteSessions.token(sessionId, instance);
+        if (!token) {
+            return { id: instance.id, online: false, remote: true, signInRequired: true };
+        }
+        // An authenticated read of the remote's Caddy, so a stopped Caddy shows
+        // offline rather than just a reachable backend.
+        try {
+            const response = await federationFetch(instance.backendUrl, '/status', { token, remoteInstanceId: instance.remoteInstanceId || undefined, signal: AbortSignal.timeout(REMOTE_STATUS_TIMEOUT_MS) });
+            return { id: instance.id, online: response.ok && (await response.json()).online === true, remote: true };
+        } catch (error) {
+            if (error.context?.status === 401) {
+                remoteSessions.forget(sessionId, instance.id);
+                return { id: instance.id, online: false, remote: true, signInRequired: true };
+            }
+            return { id: instance.id, online: false, remote: true };
+        }
+    })));
 });
 
 // GET /api/instances/discover -- find Caddy containers via Docker
@@ -49,9 +91,12 @@ router.get('/servers', async (req, res) => {
 
 // POST /api/instances
 router.post('/', async (req, res) => {
-    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath } = req.body;
+    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId } = req.body;
     if (!name || typeof name !== 'string') {
         throw new AppError('VALIDATION_FAILED', { context: { field: 'name' } });
+    }
+    if (backendUrl) {
+        await checkRemoteDestination(backendUrl);
     }
     const id = generateId(name);
     let instance;
@@ -67,6 +112,8 @@ router.post('/', async (req, res) => {
             containerName,
             serverName,
             envPath,
+            backendUrl: backendUrl || undefined,
+            remoteInstanceId: remoteInstanceId || undefined,
         }));
     } catch (err) {
         throw asAppError(err, 'INSTANCE_SAVE_FAILED');
@@ -77,9 +124,12 @@ router.post('/', async (req, res) => {
 // PUT /api/instances/:id
 router.put('/:id', async (req, res) => {
     const { id } = req.params;
-    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath } = req.body;
+    const { name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId } = req.body;
+    if (backendUrl) {
+        await checkRemoteDestination(backendUrl);
+    }
     const raw = Object.fromEntries(
-        Object.entries({ name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath })
+        Object.entries({ name, adminUrl, configPath, logPath, logSource, dataPath, containerName, serverName, envPath, backendUrl, remoteInstanceId })
             .filter(([, v]) => v !== undefined)
     );
     let instance;

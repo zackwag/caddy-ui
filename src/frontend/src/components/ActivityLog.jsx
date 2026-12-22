@@ -15,6 +15,7 @@ function describe(event, t) {
         case 'routeTitle.set': return details.title ? t('activity.routeTitleSet', { route: resource, title: details.title }) : t('activity.routeTitleClear', { route: resource });
         case 'notifications.configure': return details.enabled ? t('activity.notificationsEnabled', { provider: details.provider }) : t('activity.notificationsDisabled');
         case 'history.delete': return t('activity.historyDelete', { entry: resource });
+        case 'federation.approve': return t('activity.federationApprove', { client: details.client });
         default: return action;
     }
 }

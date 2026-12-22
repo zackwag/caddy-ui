@@ -22,7 +22,11 @@ export function validApiTokenRecord(value) {
 }
 
 // Exact routes only: new endpoints never inherit integration access implicitly.
-export function apiTokenScope(method, path) {
+// Only federation sessions hold `management`, which reaches every route of their instance.
+export function apiTokenScope(method, path, tokenScopes) {
+    if (tokenScopes?.includes('management')) {
+        return 'management';
+    }
     if (!['GET', 'HEAD'].includes(method)) {
         return null;
     }

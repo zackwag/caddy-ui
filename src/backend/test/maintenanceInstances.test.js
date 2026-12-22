@@ -28,7 +28,7 @@ vi.mock('../src/caddyfileChange.js', async importOriginal => ({
     }),
     changeResultFields: () => ({}),
 }));
-vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => instances }));
+vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => instances, getLocalInstances: () => instances }));
 
 const dir = mkdtempSync(join(tmpdir(), 'caddy-ui-maintenance-'));
 process.env.MAINTENANCE_PATH = join(dir, 'maintenance.json');

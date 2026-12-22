@@ -1531,6 +1531,7 @@ export const css = `
   .history-header-status--unknown { color: var(--muted); }
 
   .history-modal { width: 760px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+  .instance-modal { max-height: calc(100dvh - 32px); overflow-y: auto; }
   .history-timeline-wrap { position: relative; }
   .history-focus { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 12px; color: var(--accent2); }
 
@@ -1800,6 +1801,7 @@ export const css = `
   .metrics-bar-count { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text); width: 40px; text-align: right; flex-shrink: 0; }
 
   .auth-help { color: var(--muted); font-size: 12px; line-height: 1.6; margin-bottom: 16px; }
+  .auth-request { color: var(--text); font-size: 14px; line-height: 1.6; margin-bottom: 12px; overflow-wrap: anywhere; }
   .auth-ack { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.6; margin: 16px 0; }
   .auth-recovery-key { width: 100%; font-family: 'IBM Plex Mono', monospace; overflow-wrap: anywhere; resize: vertical; }
   .login-card > .btn + .btn { margin-top: 12px; }

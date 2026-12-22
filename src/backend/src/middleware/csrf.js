@@ -3,11 +3,12 @@ import { isSafeMethod } from './safeMethods.js';
 
 export function createCsrfMiddleware(sessions) {
     return (req, res, next) => {
-        if (isSafeMethod(req.method) || sessions.verifyCsrfToken(req)) {
+        // Management-scoped API tokens authenticate writes without a browser session,
+        // so they carry no CSRF token. Read-only tokens never reach a write.
+        if (isSafeMethod(req.method) || req.apiToken || sessions.verifyCsrfToken(req)) {
             return next();
         }
         // No headerless exemption: every browser write needs a valid context.
-        // Read-only integration tokens cannot authorize any write or bypass this.
         throw new AppError('CSRF_INVALID');
     };
 }

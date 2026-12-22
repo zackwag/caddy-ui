@@ -4,7 +4,7 @@ import { caddyfileChildren } from './caddyfileBlocks.js';
 import { readSites } from './caddyfileChange.js';
 import { createClaimReads } from './claimReads.js';
 import { extractSiteBlock } from './caddyfileSites.js';
-import { getInstances, instancesComplete } from './instances.js';
+import { getInstances, getLocalInstances, instancesComplete } from './instances.js';
 import { createJsonStore } from './jsonFile.js';
 import logger from './logger.js';
 
@@ -199,7 +199,7 @@ export async function claimSavedMaintenance({ onlyFailed = false } = {}) {
             reads.clear();
             return;
         }
-        const instances = getInstances();
+        const instances = getLocalInstances();
         const sites = await reads.readAll(instances, { onlyFailed });
         await claimUnassignedMaintenance(instances, async (instance, domain) => {
             const read = sites[instances.indexOf(instance)];

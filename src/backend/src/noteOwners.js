@@ -1,5 +1,5 @@
 import { createClaimReads } from './claimReads.js';
-import { getInstances, instancesComplete } from './instances.js';
+import { getLocalInstances, instancesComplete } from './instances.js';
 import logger from './logger.js';
 import { getServers } from './observations.js';
 import { claimUnassignedNotes, hasUnassignedNotes, pruneOrphanedNotes } from './routeNotes.js';
@@ -43,7 +43,7 @@ export async function claimNotes({ onlyFailed = false } = {}) {
             reads.clear();
             return;
         }
-        const instances = getInstances();
+        const instances = getLocalInstances();
         const hosts = await reads.readAll(instances, { onlyFailed });
         if (!hosts.includes(null)) {
             await claimUnassignedNotes(instances, hosts);
@@ -68,7 +68,7 @@ export function retryNoteClaims(instanceId) {
 export async function cleanupOrphanedNotes() {
     await claimNotes();
     try {
-        const instances = getInstances();
+        const instances = getLocalInstances();
         const hosts = await Promise.all(instances.map(servedHosts));
         await pruneOrphanedNotes(instances, hosts, { complete: instancesComplete() });
     } catch (e) {
