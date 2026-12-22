@@ -583,7 +583,6 @@ export default {
         variablesHint: 'Write {name} to insert a value. Write {name?} to leave out the whole line when that value is empty.',
         preview: 'Preview with sample data',
         previewPriority: 'Priority: {{priority}}',
-        previewUnavailable: "The preview couldn't be loaded.",
         resetToDefault: 'Reset to default',
         applyMessage: 'Apply',
         priorities: {

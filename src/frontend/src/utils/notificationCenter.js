@@ -5,12 +5,7 @@ const TOAST_DURATION_MS = 6000;
 
 // Framework-independent store so duplicate suppression, recovery and timer
 // behavior can be tested without rendering React.
-export function createNotificationCenter({
-    schedule = setTimeout,
-    cancel = clearTimeout,
-    durationMs = TOAST_DURATION_MS,
-    maxVisible = MAX_VISIBLE_TOASTS,
-} = {}) {
+export function createNotificationCenter() {
     let toasts = [];
     let sequence = 0;
     const incidents = new Set();
@@ -24,7 +19,7 @@ export function createNotificationCenter({
     };
     const cancelToastTimer = id => {
         if (timers.has(id)) {
-            cancel(timers.get(id));
+            clearTimeout(timers.get(id));
             timers.delete(id);
         }
     };
@@ -54,14 +49,14 @@ export function createNotificationCenter({
             incidentKey,
         };
         toasts = [...toasts, toast];
-        if (toasts.length > maxVisible) {
-            const removed = toasts.slice(0, toasts.length - maxVisible);
-            toasts = toasts.slice(-maxVisible);
+        if (toasts.length > MAX_VISIBLE_TOASTS) {
+            const removed = toasts.slice(0, toasts.length - MAX_VISIBLE_TOASTS);
+            toasts = toasts.slice(-MAX_VISIBLE_TOASTS);
             for (const old of removed) {
                 cancelToastTimer(old.id);
             }
         }
-        timers.set(toast.id, schedule(() => dismiss(toast.id), durationMs));
+        timers.set(toast.id, setTimeout(() => dismiss(toast.id), TOAST_DURATION_MS));
         publish();
         return true;
     }
