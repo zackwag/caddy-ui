@@ -4,6 +4,8 @@ import CaddyFile from "./components/CaddyFile.jsx";
 import { UtilityIcon } from "./components/Icons.jsx";
 import { ConfirmDialog, useConfirm } from "./components/Confirm.jsx";
 import Dashboard from "./components/Dashboard.jsx";
+import FederationApproval from "./components/FederationApproval.jsx";
+import RemoteSignIn, { FederationCallback } from "./components/RemoteSignIn.jsx";
 import Login from "./components/Login.jsx";
 import LoginCard, { LoginLogo } from "./components/LoginCard.jsx";
 import SecuritySettings from './components/SecuritySettings.jsx';
@@ -43,7 +45,7 @@ export default function App() {
     const [authError, setAuthError] = useState(false);
     const [showSecurity, setShowSecurity] = useState(false);
     const authed = Boolean(authState?.authenticated);
-    const [instanceStatus, refreshInstanceStatus] = useInstanceStatus(authed);
+    const [instanceStatus, refreshInstanceStatus, signInRequired] = useInstanceStatus(authed);
     const [sessionExpired, setSessionExpired] = useState(false);
     const [language, setLanguage] = useState(null);
     const [enabledLanguages, setEnabledLanguages] = useState(['en']);
@@ -279,6 +281,10 @@ export default function App() {
                 </LoginCard>
             ) : !authState ? null : !authed ? (
                 <Login authState={authState} onLogin={refreshAuth} sessionExpired={sessionExpired} />
+            ) : location.pathname === "/federation/authorize" ? (
+                <FederationApproval />
+            ) : location.pathname === "/federation/callback" ? (
+                <FederationCallback onSignedIn={switchInstance} />
             ) : (
                 <div className="shell">
                     <div className={`sidebar-overlay ${sidebarOpen ? "open" : ""}`} onClick={() => setSidebarOpen(false)} />
@@ -323,7 +329,9 @@ export default function App() {
                             </div>
                         </div>
                         <div className="content" key={instanceKey}>
-                            <Routes>
+                            {selectedInstance && signInRequired[selectedInstance.id] && !["/instances", "/notifications"].includes(view.path) ? (
+                                <RemoteSignIn instance={selectedInstance} toast={toast} />
+                            ) : <Routes>
                                 <Route path="/" element={<Navigate to={noInstances ? "/instances" : "/dashboard"} replace />} />
                                 <Route path="/dashboard" element={<Dashboard status={status} toast={toast} />} />
                                 <Route path="/caddyfile" element={<CaddyFile toast={toast} theme={theme} confirm={confirm} editorVim={settings.editorVim} onEditorVimChange={editorVim => updateSettings({ editorVim })} />} />
@@ -332,9 +340,9 @@ export default function App() {
                                 <Route path="/logs" element={<Logs toast={toast} noInstances={noInstances} containerLogs={selectedInstance?.logSource === "container"} />} />
                                 <Route path="/metrics" element={<Metrics toast={toast} publicMetrics={authState.publicMetrics} routeChecks={settings.routeChecks} onRouteChecksChange={routeChecks => updateSettings({ routeChecks })} routeCheckExcludes={settings.routeCheckExcludes} onRouteCheckExcludesChange={routeCheckExcludes => updateSettings({ routeCheckExcludes })} />} />
                                 <Route path="/notifications" element={<Notifications toast={toast} />} />
-                                <Route path="/instances" element={<Instances toast={toast} confirm={confirm} onInstancesChange={refreshInstances} instanceStatus={instanceStatus} />} />
+                                <Route path="/instances" element={<Instances toast={toast} confirm={confirm} onInstancesChange={refreshInstances} instanceStatus={instanceStatus} signInRequired={signInRequired} />} />
                                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
-                            </Routes>
+                            </Routes>}
                         </div>
                     </div>
                     <Toasts toasts={toasts} />

@@ -17,8 +17,8 @@ The administrator has a persistent account ID, independent of its username.
 Snapshots reference that ID, or a token's existing ID. Active names are resolved
 when listing history, so renaming an account does not rewrite its snapshots.
 A small `actors.json` registry retains the last recorded name for identities that
-are no longer present. Changes made with a `management` API token are attributed
-to that token.
+are no longer present. API tokens remain read-only; token attribution prepares
+history for future write scopes without granting them any additional access.
 
 The previous file is preserved before writing. If it differs from the latest
 version, it becomes an **Unknown** baseline: a file edited outside the UI is not

@@ -80,6 +80,10 @@ export async function createAuthService({ store = createAuthStore(), env = proce
         passkeys,
         totp,
         getActor(req) {
+            // The administrator approved this session on this backend's own page
+            if (req.apiToken?.federation) {
+                return { type: 'user', id: store.getAccountId(), name: store.getUsername() };
+            }
             if (req.apiToken) {
                 return { type: 'api-token', id: req.apiToken.id, name: req.apiToken.name };
             }

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { REFRESH_INTERVAL_MS, useLoad } from "../hooks/usePoll.js";
 import { INSTANCE_DEFAULTS } from "../settings.js";
 import { apiFetch, clearInstanceId, getInstanceId } from "../utils/api.js";
+import { signInToRemote } from "../utils/remoteSignIn.js";
 import Modal from "./Modal.jsx";
 import Select from "./Select.jsx";
 import StatusDot from "./StatusDot.jsx";
@@ -11,9 +12,9 @@ import StatusDot from "./StatusDot.jsx";
 const ADMIN_URL_PLACEHOLDER = "http://caddy:2019";
 
 // A blank container name means local mode
-const EMPTY_FORM = { name: "", adminUrl: "", containerName: "", envPath: "", backendUrl: "", remoteInstanceId: "", federationToken: "", ...INSTANCE_DEFAULTS };
+const EMPTY_FORM = { name: "", adminUrl: "", containerName: "", envPath: "", backendUrl: "", remoteInstanceId: "", ...INSTANCE_DEFAULTS };
 
-export default function Instances({ toast, confirm, onInstancesChange, instanceStatus }) {
+export default function Instances({ toast, confirm, onInstancesChange, instanceStatus, signInRequired }) {
     const { t } = useTranslation();
     const [instances, setInstances] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -234,6 +235,7 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                                 {inst.backendUrl && <span className="badge badge-blue">{t("instances.remote")}</span>}
                             </div>
                             <div className="btn-row">
+                                {signInRequired[inst.id] && <button className="btn btn-primary btn--sm" onClick={() => signInToRemote(inst.id).catch(toast.error)}>{t("federation.signIn")}</button>}
                                 <button className="btn btn-ghost btn--sm" onClick={() => openEdit(inst)}>{t("instances.edit")}</button>
                                 <button className="btn btn-danger btn--sm" onClick={() => remove(inst)}>{t("instances.remove")}</button>
                             </div>
@@ -346,18 +348,6 @@ export default function Instances({ toast, confirm, onInstancesChange, instanceS
                                     placeholder={t("instances.remoteInstanceIdPlaceholder")}
                                 />
                                 <div className="hint" style={{ marginTop: 4 }}>{t("instances.remoteInstanceIdHint")}</div>
-                            </div>
-
-                            <div className="field">
-                                <label>{t("instances.federationToken")}</label>
-                                <input
-                                    value={form.federationToken}
-                                    onChange={e => update({ federationToken: e.target.value })}
-                                    placeholder={t("instances.federationTokenPlaceholder")}
-                                    type="password"
-                                    autoComplete="off"
-                                />
-                                <div className="hint" style={{ marginTop: 4 }}>{t("instances.federationTokenHint")}</div>
                             </div>
                         </>
                     ) : (

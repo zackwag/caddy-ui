@@ -133,7 +133,15 @@ Route notes saved before notes were per instance are copied to every instance th
 
 A remote instance is a Caddy managed by another caddy/ui backend, on another host. This caddy/ui forwards that instance's requests to the remote backend, which reads and writes its Caddy's files as it would for its own UI.
 
-To add one, create an API token with the `management` scope on the remote caddy/ui, limited to the instance you want to share. Then choose **Add Instance** here and enter the remote's backend URL, the instance's id on the remote (blank means its `default` instance) and the token. The token stays on this backend and is never sent to the browser.
+To add one:
+
+1. On the remote caddy/ui, set `CADDY_UI_FEDERATION_CENTRALS` to this caddy/ui's URL as the browser sees it, such as `https://caddy.internal`, and restart its backend. Unset, a caddy/ui accepts no central.
+1. Here, choose **Add Instance** and enter the remote caddy/ui's URL as its **Backend URL**, and the instance's id on the remote (blank means its `default` instance). Use the URL that serves the remote's UI, which both this backend and your browser can reach, not its backend's port.
+1. Choose **Sign in to remote**. Your browser goes to the remote caddy/ui, where you sign in as usual, with a passkey or authenticator code if you use them, and choose **Allow**. It then brings you back here.
+
+Each browser session signs in for itself, and keeps that access for up to 8 hours. Signing out here, a session here expiring, or removing the instance ends it on the remote too. Changing how you sign in on the remote ends every central's access there. Restarting either backend means signing in again. No password or token is stored here: this backend keeps the remote's session in memory, for the session that signed in, and sends it only to the backend URL it came from.
+
+The remote's audit log records each approval, and its history records changes made from here as yours.
 
 **Works through this caddy/ui.** Everything listed under per instance above: the Caddyfile and its history, routes, TLS certificates, access logs (including the live view), metrics, uptime history, server labels, maintenance mode and route notes. All of it is stored on the remote.
 
@@ -142,10 +150,10 @@ To add one, create an API token with the `management` scope on the remote caddy/
 - Monitoring and uptime recording. This backend doesn't probe a remote's Caddy; the remote backend does.
 - Notifications about the remote's Caddy, routes and certificates.
 - The remote's instance settings, such as paths, container name and log source.
-- The remote's audit log. Changes made from here are recorded there, under the token's name.
+- The remote's audit log.
 - The remote's own caddy/ui logs. The caddy/ui tab here shows this backend's.
 
-`CADDY_UI_PUBLIC_METRICS` covers this backend's own instances only: a remote's metrics still need a session or a token for it. A remote instance must be local on its own backend. caddy/ui refuses a backend URL that leads back to itself, and a request it has already forwarded can't be forwarded again.
+`CADDY_UI_PUBLIC_METRICS` covers this backend's own instances only: a remote's metrics still need a session signed in to it. A remote instance must be local on its own backend. caddy/ui refuses a backend URL that leads back to itself, and a request it has already forwarded can't be forwarded again.
 
 ## Manual configuration
 

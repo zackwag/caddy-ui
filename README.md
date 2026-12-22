@@ -103,7 +103,7 @@ instances, administrator login, and responsive dark/light themes.
 - Certificate expiry checks, orphan/superseded/expired certificate cleanup, and root CA download
 - Caddyfile snapshots on save, live SSE logs, and access-log configuration
 - Persistent server labels, route notes and UI settings
-- Administrator cookie sessions, CSRF protection and scoped integration and federation tokens
+- Administrator cookie sessions, CSRF protection and scoped read-only integration tokens
 - Caddy process/HTTP metrics, metrics configuration, and optional public Prometheus scraping
 - Structured JSON logs (`LOG_LEVEL`) and status/uptime data for Homepage widgets
 <!-- dockerhub:backend:end -->
@@ -289,6 +289,7 @@ Most backend variables have sensible defaults. Set `CADDY_UI_EXTERNAL_URL` for b
 | `CADDY_SERVER_NAME` | `srv0` | Server ID of the Caddy HTTP server new routes are added to, usually `srv0` (only used with `CADDY_ADMIN_URL`). Server IDs come from Caddy; set your own with the `name` option of the Caddyfile's global `servers` block |
 | `CADDY_UI_ADDITIONAL_LANGUAGES` | — | Comma-separated preview UI language codes to opt into (for example `es-es` for the partial Spanish (Spain) catalog). Reviewed languages (currently English, Arabic and German) are enabled by default. Only installed frontend catalogs are shown; this setting controls availability, not build contents. Missing translations fall back to English. Bundled fonts (e.g. Noto Sans Arabic) load automatically when their language is selected. |
 | `CADDY_UI_EXTERNAL_URL` | — | Comma-separated browser-facing UI URLs, including scheme and external port (e.g. `https://caddy.internal,http://192.168.4.87:9877`). Their origins validate browser writes when Fetch Metadata is absent, as on plain HTTP. Required for those writes; never inferred from proxy headers. Passkeys use the first HTTPS non-IP URL. |
+| `CADDY_UI_FEDERATION_CENTRALS` | — | Comma-separated origins of central caddy/ui installations (e.g. `https://caddy.internal`) that may ask to manage this one's instances. An administrator approves each request on this caddy/ui's own page. Unset turns federation off. |
 | `CADDY_UI_TRUSTED_PROXIES` | bundled frontend | Backend: unset discovers only `caddy-ui-frontend` by DNS; blank disables trust. An explicit comma-separated IP/CIDR list overrides discovery. See [client addresses and rate limits](#client-addresses-and-rate-limits). |
 | `CADDY_UI_TRUSTED_UPSTREAMS` | — | Frontend nginx: comma-separated upstream proxy IPs/CIDRs allowed to supply client addresses, such as the Caddy serving the UI. Unset trusts none. |
 | `CADDY_UI_PASSWORD` | — | Legacy password, used only to authenticate credential enrollment before `auth.json` exists |
@@ -300,7 +301,6 @@ Most backend variables have sensible defaults. Set `CADDY_UI_EXTERNAL_URL` for b
 | `AUDIT_LOG_PATH` | `/etc/caddy-ui/audit-log.json` | Administrative action log, newest 500 events |
 | `AUTH_PATH` | `/etc/caddy-ui/auth.json` | Persistent administrator credential/recovery hashes and passkey records. Keep on a writable persistent volume, separate from UI settings. |
 | `DOCKER_SOCKET` | `/var/run/docker.sock` | Path to the Docker socket for container discovery and `docker exec` operations |
-| `FEDERATION_TOKENS_PATH` | `/etc/caddy-ui/federation-tokens.json` | Sensitive tokens this instance uses to reach remote caddy/ui backends. Never sent to the browser. |
 | `HISTORY_PATH` | `/etc/caddy-ui/history` | Sensitive saved Caddyfiles, external file/JSON observations and actor metadata; see the [history guide](https://zackwag.github.io/caddy-ui/caddyfile.html#saved-versions-and-attribution) |
 | `INSTANCES_PATH` | `/etc/caddy-ui/instances.json` | Path to the multi-instance configuration file (see [Multi-Instance](https://zackwag.github.io/caddy-ui/instances.html#multi-instance)) |
 | `JWT_SECRET` | — | Legacy configuration marker required alongside the legacy username/password before enrollment. No new JWTs are issued. |
@@ -521,7 +521,7 @@ See the [API reference](https://zackwag.github.io/caddy-ui/api.html) for endpoin
 | `DELETE` | `/api/auth/passkeys/:id` | Remove with fresh credential proof; revoke old sessions and renew this one (management + CSRF) |
 | `POST` | `/api/auth/recovery` | Reset password using a recovery key and rotate that key (CSRF required) |
 | `GET` | `/api/auth/tokens` | List token metadata (management session only) |
-| `POST` | `/api/auth/tokens` | Create an integration or federation token (session + CSRF) |
+| `POST` | `/api/auth/tokens` | Create a read-only integration token (session + CSRF) |
 | `DELETE` | `/api/auth/tokens/:id` | Revoke an integration token (session + CSRF) |
 | `GET` | `/api/auth/status` | Read authentication, enrollment and session state without credentials |
 | `GET` | `/api/metrics` | Parsed HTTP metrics for the Metrics tab |
