@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { STATUS_INTERVAL_MS } from '../../src/frontend/src/hooks/usePoll.js';
 import { useBrowserFixture } from './fixture.mjs';
-
-// The poll interval in src/frontend/src/hooks/usePoll.js
-const STATUS_INTERVAL_MS = 15000;
 
 test('instance status is polled once for the sidebar and the Instances page, and stops after signing out', { timeout: 60000 }, async t => {
     const { page, origin, waitForView } = await useBrowserFixture(t);

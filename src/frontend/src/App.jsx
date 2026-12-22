@@ -225,7 +225,7 @@ export default function App() {
     const view = viewAt(location.pathname);
 
     useEffect(() => {
-        if (noInstances && view.needsInstance) {
+        if (noInstances && view.instance === 'required') {
             navigate('/instances', { replace: true });
         }
     }, [noInstances, view, navigate]);
@@ -329,7 +329,7 @@ export default function App() {
                             </div>
                         </div>
                         <div className="content" key={instanceKey}>
-                            {selectedInstance && signInRequired[selectedInstance.id] && !["/instances", "/notifications"].includes(view.path) ? (
+                            {selectedInstance && signInRequired[selectedInstance.id] && view.instance !== 'none' ? (
                                 <RemoteSignIn instance={selectedInstance} toast={toast} />
                             ) : <Routes>
                                 <Route path="/" element={<Navigate to={noInstances ? "/instances" : "/dashboard"} replace />} />
@@ -340,7 +340,7 @@ export default function App() {
                                 <Route path="/logs" element={<Logs toast={toast} noInstances={noInstances} containerLogs={selectedInstance?.logSource === "container"} />} />
                                 <Route path="/metrics" element={<Metrics toast={toast} publicMetrics={authState.publicMetrics} routeChecks={settings.routeChecks} onRouteChecksChange={routeChecks => updateSettings({ routeChecks })} routeCheckExcludes={settings.routeCheckExcludes} onRouteCheckExcludesChange={routeCheckExcludes => updateSettings({ routeCheckExcludes })} />} />
                                 <Route path="/notifications" element={<Notifications toast={toast} />} />
-                                <Route path="/instances" element={<Instances toast={toast} confirm={confirm} onInstancesChange={refreshInstances} instanceStatus={instanceStatus} signInRequired={signInRequired} />} />
+                                <Route path="/instances" element={<Instances toast={toast} confirm={confirm} instances={instances} instancesError={instancesError} onReload={loadInstances} onInstancesChange={refreshInstances} instanceStatus={instanceStatus} signInRequired={signInRequired} />} />
                                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
                             </Routes>}
                         </div>

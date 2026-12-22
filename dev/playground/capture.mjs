@@ -4,21 +4,20 @@ import { resolve } from 'node:path';
 import { caddyGet, caddyPost } from '../../src/backend/src/caddy.js';
 import { captureFromCommandLine, hideInstance, runCapture } from './capture-session.mjs';
 
-const paths = ['/status', '/status/process', '/server-names'];
-
 export function captureDashboard({ output = resolve(import.meta.dirname, 'captures/dashboard.json'), ...options } = {}) {
     return runCapture({ name: 'preview', output, ...options }, async ({ harness, directory, signal, until, environment, startBackend }, commit) => {
         // Requests go to whichever backend `client` is.
         let client;
         const api = (...args) => client.api(...args);
         const successful = (...args) => client.successful(...args);
-        async function snapshot(id) {
+        async function read(id, paths, request = successful) {
             const requests = [];
             for (const path of paths) {
-                requests.push(await api(path));
+                requests.push(await request(path));
             }
             return { id, requests };
         }
+        const snapshot = id => read(id, ['/status', '/status/process', '/server-names'], api);
         const info = await harness.create('preview');
         const env = environment(info.instance, { APP_VERSION: 'dev-caddy-preview' });
         const main = await startBackend(env);
@@ -44,11 +43,8 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
             assert.equal(response.status, status);
             await response.text();
         }
-        const metrics = { id: 'metrics-enabled', requests: [] };
-        for (const path of ['/metrics', '/metrics/config', '/auth/status', '/routes', '/health/uptime',
-            '/health/uptime?kind=route', '/route-notes']) {
-            metrics.requests.push(await successful(path));
-        }
+        const metrics = await read('metrics-enabled', ['/metrics', '/metrics/config', '/auth/status', '/routes', '/health/uptime',
+            '/health/uptime?kind=route', '/route-notes']);
         assert.equal(metrics.requests[0].response.body.ok, true);
         const logs = { id: 'logs-default', requests: [await successful('/logs?excludeOwn=true'), await successful('/logs/config')] };
         assert(logs.requests[0].response.body.lines.length >= 2, 'Seeded access logs were not captured');
@@ -57,22 +53,8 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         // Capture the actual empty store and sidebar reads from this private instance.
         const tls = { id: 'tls-default', requests: [await successful('/tls')] };
         assert.deepEqual(tls.requests[0].response.body, []);
-        const sidebarPaths = ['/version?frontend=dev', '/instances', '/instances/status', '/status'];
-        async function sidebarSnapshot(id) {
-            const requests = [];
-            for (const path of sidebarPaths) {
-                requests.push(await successful(path));
-            }
-            return { id, requests };
-        }
-        const routePaths = ['/routes', '/tls', '/route-notes', '/server-names', '/routes/maintenance', '/health', '/health/uptime'];
-        async function routeSnapshot(id) {
-            const requests = [];
-            for (const path of routePaths) {
-                requests.push(await successful(path));
-            }
-            return { id, requests };
-        }
+        const sidebarSnapshot = id => read(id, ['/version?frontend=dev', '/instances', '/instances/status', '/status']);
+        const routeSnapshot = id => read(id, ['/routes', '/tls', '/route-notes', '/server-names', '/routes/maintenance', '/health', '/health/uptime']);
         const routesOnline = await routeSnapshot('routes-online');
         assert(routesOnline.requests[0].response.body.length > 0);
         const history = { id: 'route-history-empty', clock: Date.now(), requests: [] };
@@ -109,21 +91,17 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
             tls_connection_policies: [{}], routes: [{ match: [{ host: ['preview.internal'] }],
                 handle: [{ handler: 'static_response', body: 'Internal certificate preview' }] }] };
         await loadConfig(certified);
-        const certRecord = await until(() => successful('/tls'), certRecord => certRecord.response.body.some(cert => cert.domain === 'preview.internal' && cert.status === 'valid'), 'certRecord');
+        const certRecord = await until(() => successful('/tls'), certRecord => certRecord.response.body.some(cert => cert.domain === 'preview.internal' && cert.status === 'valid'), 'The internal certificate was not issued');
         assert.equal(certRecord.response.body.length, 1);
-        assert.equal(certRecord.response.body[0].status, 'valid');
         const tlsValid = { id: 'tls-internal-valid', requests: [certRecord] };
         // Served by Caddy, but with no block in the Caddyfile to edit
         const routeEdit = await routeSnapshot('routes-edit-unavailable');
         assert.equal(routeEdit.requests[0].response.body.find(route => route.hosts[0] === 'preview.internal').source, 'config');
-        const uptimePending = { id: 'uptime-route-pending', requests: [] };
-        for (const path of ['/routes', '/health/uptime', '/health/uptime?kind=route', '/route-notes']) {
-            uptimePending.requests.push(await successful(path));
-        }
+        const uptimePending = await read('uptime-route-pending', ['/routes', '/health/uptime', '/health/uptime?kind=route', '/route-notes']);
         const orphaned = structuredClone(original);
         orphaned.apps.tls = { automation: { policies: [] } };
         await loadConfig(orphaned);
-        const orphanRecord = await until(() => successful('/tls'), orphanRecord => orphanRecord.response.body.some(cert => cert.domain === 'preview.internal' && cert.status === 'orphaned'), 'orphanRecord');
+        const orphanRecord = await until(() => successful('/tls'), orphanRecord => orphanRecord.response.body.some(cert => cert.domain === 'preview.internal' && cert.status === 'orphaned'), 'The certificate was not reported as orphaned');
         const tlsOrphaned = { id: 'tls-internal-orphaned', requests: [orphanRecord] };
         assert.equal(tlsOrphaned.requests[0].response.body[0].status, 'orphaned');
 
@@ -143,12 +121,9 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         const localId = added.response.body.id;
         const serversPath = `/instances/servers?adminUrl=${encodeURIComponent(info.instance.adminUrl)}`;
         async function instanceSnapshot(id, empty = false) {
-            const requests = [];
-            for (const path of ['/instances', '/instances/status', '/instances/discover', '/server-names/all', ...(empty ? [] : [serversPath])]) {
-                requests.push(await api(path));
-            }
-            assert.deepEqual(requests[2].response.body, []);
-            return { id, requests };
+            const record = await read(id, ['/instances', '/instances/status', '/instances/discover', '/server-names/all', ...(empty ? [] : [serversPath])], api);
+            assert.deepEqual(record.requests[2].response.body, []);
+            return record;
         }
         const instancesLocal = await instanceSnapshot('instances-local');
         assert.equal(instancesLocal.requests[0].response.body[0].containerName, '');
@@ -156,9 +131,8 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         const empty = structuredClone(original);
         empty.apps.http.servers = {};
         await loadConfig(empty);
-        const noServers = await until(() => snapshot('dashboard-empty'), noServers => noServers.requests[0].response.body.serverCount === 0, 'noServers');
+        const noServers = await until(() => snapshot('dashboard-empty'), noServers => noServers.requests[0].response.body.serverCount === 0, 'Servers were still reported after they were removed');
         assert.equal(noServers.requests[0].response.body.online, true, JSON.stringify(noServers.requests[0].response.body));
-        assert.equal(noServers.requests[0].response.body.serverCount, 0);
         const routesEmpty = await routeSnapshot('routes-empty');
         assert.deepEqual(routesEmpty.requests[0].response.body, []);
         client = local;
@@ -169,12 +143,10 @@ export function captureDashboard({ output = resolve(import.meta.dirname, 'captur
         assert.deepEqual(instancesEmpty.requests[0].response.body, []);
         client = main;
         await harness.stop('preview');
-        const stopped = await until(() => snapshot('dashboard-stopped'), stopped => stopped.requests[0].response.body.online === false, 'stopped');
-        assert.equal(stopped.requests[0].response.body.online, false);
+        const stopped = await until(() => snapshot('dashboard-stopped'), stopped => stopped.requests[0].response.body.online === false, 'Caddy was still reported online after stopping');
         assert.equal(stopped.requests[0].response.body.code, 'CADDY_STATUS_UNAVAILABLE');
-        const sidebarStopped = await until(() => sidebarSnapshot('sidebar-stopped'), sidebarStopped => sidebarStopped.requests[3].response.body.online === false, 'sidebarStopped');
+        const sidebarStopped = await until(() => sidebarSnapshot('sidebar-stopped'), sidebarStopped => sidebarStopped.requests[3].response.body.online === false, 'The sidebar still reported Caddy online after stopping');
         assert.equal(sidebarOnline.requests[3].response.body.online, true);
-        assert.equal(sidebarStopped.requests[3].response.body.online, false);
         return {
             csrfContext: { source: { commit }, record: csrfRecord },
             scenarios: [online, noServers, stopped, notifications, metrics, logs, tls, sidebarOnline, sidebarStopped, routesOnline, routesEmpty, history, caddyfileEmpty, caddyfileHistory, routeEdit, tlsValid, tlsOrphaned, uptimePending, instancesLocal, instancesMissing, instancesEmpty],

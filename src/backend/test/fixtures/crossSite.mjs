@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import express from 'express';
-import { diagnosticMiddleware } from '../../src/errorReporting.js';
+import { diagnosticMiddleware, errorHandler } from '../../src/errorReporting.js';
 import { createCrossSiteMiddleware } from '../../src/middleware/crossSite.js';
 
 // Kept with the backend so Express remains a backend-owned dependency. The
@@ -27,6 +27,7 @@ export async function createCrossSiteFixture(configured = true) {
         req.resume();
         res.json({ ok: true });
     });
+    app.use(errorHandler);
     const server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const port = server.address().port;

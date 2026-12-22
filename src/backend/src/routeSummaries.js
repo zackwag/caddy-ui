@@ -1,7 +1,7 @@
 import { getSiteAddresses } from './observations.js';
 import { stripPrefixOf } from './reverseProxyRoute.js';
 import { routeCheckTarget } from './routeChecks.js';
-import { extractUpstreamTargets, getHosts } from './upstreamChecks.js';
+import { extractUpstreamTargets, getHosts, listServerRoutes } from './routeConfig.js';
 
 // What each route in an instance's live config is, worked out once here so the
 // UI, route checks and edits agree: GET /api/routes returns these.
@@ -14,7 +14,6 @@ import { extractUpstreamTargets, getHosts } from './upstreamChecks.js';
 //   through the admin API or a JSON config, its site address adds a port, or
 //   it has no hosts (`:80`), so caddy-ui can't edit it
 // - unknown: the Caddyfile couldn't be read, so nothing is offered
-export const ROUTE_SOURCES = ['managed', 'caddyfile', 'config', 'unknown'];
 const OPERATIONS = { managed: ['edit', 'delete'], caddyfile: ['edit', 'delete', 'maintenance'], config: [], unknown: [] };
 
 // `sites` holds the site addresses the Caddyfile defines, or is null when it
@@ -40,7 +39,7 @@ export function summarizeRoute(serverName, server, route, sites) {
 
 // Every route of `servers`, the instance's getServers result.
 export async function listRoutes(instance, servers) {
-    const entries = Object.entries(servers).filter(([, server]) => server.routes?.length);
-    const sites = entries.length ? await getSiteAddresses(instance, servers) : null;
-    return entries.flatMap(([serverName, server]) => server.routes.map(route => summarizeRoute(serverName, server, route, sites)));
+    const routes = listServerRoutes(servers);
+    const sites = routes.length ? await getSiteAddresses(instance, servers) : null;
+    return routes.map(({ serverName, server, route }) => summarizeRoute(serverName, server, route, sites));
 }

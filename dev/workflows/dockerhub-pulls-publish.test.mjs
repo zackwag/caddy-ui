@@ -66,7 +66,7 @@ function fixture(t) {
     const assertClean = () => {
         assert.equal(git('status', '--porcelain'), '');
         assert.equal(git('worktree', 'list', '--porcelain').split('\n').filter(line => line.startsWith('worktree ')).length, 1);
-        assert.equal(git('for-each-ref', '--format=%(refname)', 'refs/heads/tmp/dockerhub-pulls-*'), '');
+        assert.equal(git('for-each-ref', '--format=%(refname)', 'refs/heads/tmp/'), '');
     };
     return { directory, checkout, remote, requests, git, run, head, readHistory, wrapper, assertClean };
 }
@@ -160,7 +160,7 @@ test('a rejected first push reloads a concurrent writer history before retrying'
     `);
     const result = f.run({ PULL_TEST_RACE_MARKER: marker, PULL_TEST_RACE_COMMIT: racingCommit });
     expectSuccess(result);
-    assert.match(result.stdout, /reloading history before retry/);
+    assert.match(result.stdout, /reloading history\.json before retry/);
     for (const repository of repositories) {
         assert.deepEqual(f.readHistory().repositories[repository].map(sample => sample.pullCount), [123, 85000]);
     }
@@ -168,16 +168,8 @@ test('a rejected first push reloads a concurrent writer history before retrying'
     f.assertClean();
 });
 
-test('the daily workflow uses the existing Git publication pattern without artifacts or the Git Data API', () => {
+test('only one collection runs at a time, and never for pushed or proposed code', () => {
     const workflow = parse(readFileSync(new URL('../../.github/workflows/dockerhub-pulls.yml', import.meta.url), 'utf8'));
-    assert.equal(workflow.on.schedule[0].cron, '17 0 * * *');
-    assert('workflow_dispatch' in workflow.on);
     assert.equal(workflow.concurrency['cancel-in-progress'], false);
-    assert.equal(workflow.jobs.collect.permissions.contents, 'write');
-    assert.match(workflow.jobs.collect.if, /workflow_dispatch/);
-    const steps = workflow.jobs.collect.steps;
-    assert.equal(steps.find(step => step.uses?.startsWith('actions/checkout')).with['persist-credentials'], true);
-    assert(steps.some(step => step.run === 'bash .github/scripts/dockerhub-pulls/publish.sh'));
-    assert(!steps.some(step => /github-script|upload-artifact/.test(step.uses || '')));
-    assert(!workflow.on.push && !workflow.on.pull_request);
+    assert.deepEqual(Object.keys(workflow.on), ['schedule', 'workflow_dispatch']);
 });

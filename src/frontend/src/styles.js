@@ -697,7 +697,7 @@ export const css = `
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: 'IBM Plex Sans', sans-serif;
+    font-family: var(--sans);
     font-size: 14px;
     line-height: 1.6;
     transition: background 0.2s, color 0.2s;
@@ -723,7 +723,7 @@ export const css = `
   }
 
   .logo-mark {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 18px;
     font-weight: 600;
     color: var(--accent);
@@ -742,7 +742,7 @@ export const css = `
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     margin-top: 8px;
   }
@@ -901,7 +901,7 @@ export const css = `
     flex-wrap: wrap;
     gap: 4px 6px;
     padding: 8px 20px 0;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     color: var(--muted);
     letter-spacing: 0.5px;
@@ -952,7 +952,7 @@ export const css = `
   }
 
   .page-title {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 13px;
     font-weight: 500;
     color: var(--text);
@@ -996,7 +996,7 @@ export const css = `
   }
 
   .card-title {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
     font-weight: 500;
     color: var(--muted);
@@ -1010,7 +1010,7 @@ export const css = `
   .gap-16 { display: flex; flex-direction: column; gap: 16px; }
 
   .stat-val {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 32px;
     font-weight: 600;
     color: var(--text);
@@ -1037,7 +1037,7 @@ export const css = `
   .server-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
   .badge {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     padding: 2px 8px;
     border-radius: 3px;
@@ -1129,7 +1129,7 @@ export const css = `
     gap: 8px;
   }
 
-  .editor-hint { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--muted); }
+  .editor-hint { font-family: var(--mono); font-size: 10px; color: var(--muted); }
   .editor-hint--mobile { display: none; }
 
   .tls-ca-actions { flex-shrink: 0; }
@@ -1171,7 +1171,7 @@ export const css = `
     color: var(--text);
     text-align: left;
     cursor: pointer;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 12px;
     white-space: nowrap;
     overflow: hidden;
@@ -1189,7 +1189,7 @@ export const css = `
     gap: 6px;
     padding: 7px 14px;
     border-radius: 4px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
@@ -1269,7 +1269,7 @@ export const css = `
   .theme-picker-export .btn { width: 100%; justify-content: center; }
   .theme-picker-row label {
     display: block;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -1283,7 +1283,7 @@ export const css = `
 
   .language-picker-value,
   .language-picker-select {
-      font-family: 'IBM Plex Mono', monospace;
+      font-family: var(--mono);
       font-size: 11px;
       font-weight: 500;
   }
@@ -1317,7 +1317,7 @@ export const css = `
   }
 
   .toast {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 12px;
     padding: 10px 16px;
     border-radius: 4px;
@@ -1340,7 +1340,7 @@ export const css = `
   .table { width: 100%; border-collapse: collapse; min-width: 500px; }
   .table th {
     text-align: left;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     letter-spacing: 1.5px;
     text-transform: uppercase;
@@ -1358,7 +1358,7 @@ export const css = `
   .table tr:last-child td { border-bottom: none; }
   .table tr:hover td { background: color-mix(in srgb, var(--text) 3%, transparent); }
 
-  .mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+  .mono { font-family: var(--mono); font-size: 12px; }
 
   a.route-link {
     color: inherit;
@@ -1375,7 +1375,7 @@ export const css = `
     border-radius: 4px;
     padding: 7px 12px;
     color: var(--text);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 12px;
     outline: none;
     width: 380px;
@@ -1475,7 +1475,7 @@ export const css = `
   }
 
   .modal-title {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 13px;
     font-weight: 600;
     color: var(--text);
@@ -1525,7 +1525,7 @@ export const css = `
 
   .history-header-relative { font-size: 12px; color: var(--muted); }
 
-  .history-header-status { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; }
+  .history-header-status { font-family: var(--mono); font-size: 13px; font-weight: 600; }
   .history-header-status--online  { color: var(--accent); }
   .history-header-status--offline { color: var(--danger); }
   .history-header-status--unknown { color: var(--muted); }
@@ -1577,7 +1577,7 @@ export const css = `
   .history-incident-details { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .history-incident-start { font-size: 12px; }
   .history-incident-recovery { font-size: 10px; line-height: 1.5; color: var(--muted); }
-  .history-incident-duration { margin-inline-start: auto; white-space: nowrap; font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+  .history-incident-duration { margin-inline-start: auto; white-space: nowrap; font-family: var(--mono); font-size: 13px; }
   .history-incident-inspect { font-size: 11px; color: var(--accent2); }
   @media (max-width: 600px) {
     .history-marker-hint { margin-inline-start: 0; flex-basis: 100%; }
@@ -1630,7 +1630,7 @@ export const css = `
     position: relative;
     height: 14px;
     margin-top: 6px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     color: var(--muted);
   }
@@ -1664,13 +1664,13 @@ export const css = `
   }
 
   .history-stat-val {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 18px;
     color: var(--text);
   }
 
   .history-section-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -1683,7 +1683,7 @@ export const css = `
   .field { margin-bottom: 14px; }
   .field label {
     display: block;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     letter-spacing: 1.2px;
     text-transform: uppercase;
@@ -1697,7 +1697,7 @@ export const css = `
     border-radius: 4px;
     padding: 8px 12px;
     color: var(--text);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 13px;
     outline: none;
     transition: border-color 0.15s;
@@ -1715,7 +1715,7 @@ export const css = `
     min-height: 300px;
     overflow-y: auto;
     padding: 12px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
     line-height: 1.6;
   }
@@ -1782,7 +1782,7 @@ export const css = `
     border: 1px solid var(--border);
     border-radius: 4px;
     padding: 12px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
     color: var(--editor-text);
     line-height: 1.6;
@@ -1795,15 +1795,15 @@ export const css = `
 
   .metrics-bar-wrap { display: flex; flex-direction: column; gap: 8px; }
   .metrics-bar-row { display: flex; align-items: center; gap: 10px; }
-  .metrics-bar-label { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); width: 32px; flex-shrink: 0; }
+  .metrics-bar-label { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 32px; flex-shrink: 0; }
   .metrics-bar-track { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
   .metrics-bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s ease; }
-  .metrics-bar-count { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text); width: 40px; text-align: right; flex-shrink: 0; }
+  .metrics-bar-count { font-family: var(--mono); font-size: 11px; color: var(--text); width: 40px; text-align: right; flex-shrink: 0; }
 
   .auth-help { color: var(--muted); font-size: 12px; line-height: 1.6; margin-bottom: 16px; }
   .auth-request { color: var(--text); font-size: 14px; line-height: 1.6; margin-bottom: 12px; overflow-wrap: anywhere; }
   .auth-ack { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.6; margin: 16px 0; }
-  .auth-recovery-key { width: 100%; font-family: 'IBM Plex Mono', monospace; overflow-wrap: anywhere; resize: vertical; }
+  .auth-recovery-key { width: 100%; font-family: var(--mono); overflow-wrap: anywhere; resize: vertical; }
   .login-card > .btn + .btn { margin-top: 12px; }
   .login-shell {
     display: flex;
@@ -1828,7 +1828,7 @@ export const css = `
   }
 
   .login-logo {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 24px;
     font-weight: 600;
     color: var(--accent);
@@ -1844,7 +1844,7 @@ export const css = `
   }
 
   .login-error {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
     color: var(--danger);
     margin-bottom: 12px;
@@ -1857,7 +1857,7 @@ export const css = `
   /* ── Utility: Loading states ─────────────────────────────────────────────── */
 
   .loading {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 12px;
     color: var(--muted);
   }
@@ -1865,7 +1865,7 @@ export const css = `
   /* ── Utility: Typography ──────────────────────────────────────────────────── */
 
   .section-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
     letter-spacing: 1.5px;
     text-transform: uppercase;
@@ -1873,7 +1873,7 @@ export const css = `
   }
 
   .field-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     letter-spacing: 1.2px;
     text-transform: uppercase;
@@ -1883,21 +1883,21 @@ export const css = `
   }
 
   .metrics-status-text {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
     font-weight: 500;
     flex-shrink: 0;
   }
 
   .hint {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     color: var(--muted);
     margin-bottom: 16px;
   }
 
   .data-val {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 13px;
     color: var(--text);
   }
@@ -1939,14 +1939,14 @@ export const css = `
     padding: 24px;
     text-align: center;
     color: var(--muted);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 12px;
   }
 
   /* ── Utility: Modal ───────────────────────────────────────────────────────── */
 
   .modal-hint {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     color: var(--muted);
     margin-bottom: 16px;
@@ -1958,7 +1958,7 @@ export const css = `
   }
 
   .modal-section-label {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
     letter-spacing: 1.2px;
     text-transform: uppercase;
@@ -2041,7 +2041,7 @@ export const css = `
   /* ── Utility: Metrics ─────────────────────────────────────────────────────── */
 
   .metrics-footer {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     color: var(--muted);
     display: flex;
@@ -2061,8 +2061,8 @@ export const css = `
   .percentile-header { display: flex; justify-content: space-between; margin-bottom: 4px; }
   .percentile-bar-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
   .percentile-bar-fill { height: 100%; border-radius: 2px; transition: width 0.4s; }
-  .percentile-label { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); }
-  .percentile-val { font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+  .percentile-label { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .percentile-val { font-family: var(--mono); font-size: 13px; }
   .percentile-unit { font-size: 10px; color: var(--muted); margin-left: 3px; }
   .ms-unit { font-size: 14px; color: var(--muted); margin-left: 4px; }
 
@@ -2074,7 +2074,7 @@ export const css = `
     border-radius: 4px;
     padding: 6px 10px;
     color: var(--text);
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 12px;
     outline: none;
     width: 100%;
@@ -2122,7 +2122,7 @@ export const css = `
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 12px;
     color: var(--text);
   }
@@ -2180,7 +2180,7 @@ export const css = `
   }
 
   .route-note--mobile {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     color: var(--muted);
     margin-top: 2px;
@@ -2208,7 +2208,7 @@ export const css = `
   }
 
   .modal-hint code {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     color: var(--text);
   }
 
@@ -2217,7 +2217,7 @@ export const css = `
   /* ── Utility: Log toolbar ─────────────────────────────────────────────────── */
 
   .log-line-count {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
     color: var(--muted);
   }
@@ -2234,7 +2234,7 @@ export const css = `
     display: flex;
     align-items: center;
     gap: 6px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
     color: var(--muted);
     cursor: pointer;
@@ -2245,7 +2245,7 @@ export const css = `
   /* ── Utility: History entry ───────────────────────────────────────────────── */
 
   .history-entry {
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 12px;
     cursor: pointer;
     flex: 1;
@@ -2258,7 +2258,7 @@ export const css = `
 
   .history-latest {
     margin-left: 8px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 10px;
     color: var(--muted);
   }
@@ -2278,7 +2278,7 @@ export const css = `
 
   .history-diff-stats {
     margin-top: 10px;
-    font-family: 'IBM Plex Mono', monospace;
+    font-family: var(--mono);
     font-size: 11px;
   }
   .diff-stat--add { color: var(--accent); }

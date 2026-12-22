@@ -5,7 +5,6 @@ import { getServerNames, removeServerName, setServerName } from '../serverNames.
 
 const router = Router();
 
-// GET /api/server-names -- labels for the selected instance
 router.get('/', (req, res) => {
     res.json(getServerNames(req.instance.id));
 });

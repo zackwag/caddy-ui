@@ -63,7 +63,6 @@ function myers(a, b) {
 export function diffLines(oldText, newText) {
     const a = splitLines(oldText), b = splitLines(newText);
 
-    // Trim the shared prefix/suffix first so the O(ND) part only sees the edits.
     let start = 0;
     while (start < a.length && start < b.length && a[start] === b[start]) {
         start++;

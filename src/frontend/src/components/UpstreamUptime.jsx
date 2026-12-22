@@ -5,9 +5,7 @@ import { useRouteStatuses } from "../hooks/useRouteStatuses.js";
 import HealthDot from "./HealthDot.jsx";
 import RouteHistoryModal from "./RouteHistoryModal.jsx";
 import { formatDuration, formatPercent, formatPercentParts } from "../utils/format.js";
-import { compareUptime, getRouteHost, getRouteTitle, STATUS_LABEL_KEYS } from "../utils/routes.js";
-
-const isTracked = status => status !== "unknown" && status !== "none";
+import { compareUptime, getRouteHost, getRouteTitle, isTracked, STATUS_LABEL_KEYS } from "../utils/routes.js";
 
 // Big stat number with the percent sign in the smaller unit style, wherever
 // the language puts it.

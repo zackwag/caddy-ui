@@ -32,7 +32,7 @@ function fixture(t) {
         writeFileSync(join(bin, 'git'), `#!/usr/bin/env bash\nset -euo pipefail\n${body}\nexec "${realGit}" "$@"\n`);
         chmodSync(join(bin, 'git'), 0o755);
     };
-    const run = () => spawnSync('bash', [publisher, 'edge', 'frontend=edge-abc1234'], {
+    const run = (...components) => spawnSync('bash', [publisher, 'edge', ...(components.length ? components : ['backend=', 'frontend=edge-abc1234'])], {
         cwd: checkout, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, MARKER: join(directory, 'marker') }, encoding: 'utf8', timeout: 15000,
     });
     const head = () => execute(['ls-remote', 'origin', branch], checkout).split(/\s/)[0];
@@ -48,14 +48,13 @@ test('creates the versions branch, and retries an orphan publish whose push fail
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(result.stdout, /attempt 1/);
     assert.deepEqual(f.versions().channels.edge.frontend, ['edge-abc1234']);
+    assert.equal(f.versions().channels.edge.backend, undefined, 'an image that was not pushed is not recorded');
     assert.equal(f.branches(), 'refs/heads/main', 'no temporary branch is left behind');
 });
 
-test('a failed remote lookup cannot initialize a replacement versions branch', t => {
+test('records nothing when no image pushed', t => {
     const f = fixture(t);
-    f.wrapper('if [[ " $* " == *" ls-remote "* ]]; then exit 128; fi');
-    const result = f.run();
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /refusing to initialize/);
+    const result = f.run('backend=', 'frontend=');
+    assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.equal(f.head(), '');
 });

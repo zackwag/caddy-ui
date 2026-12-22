@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCaddyfileTitles } from '../src/caddyfileTitles.js';
+import { extractTitleComment, injectTitleComment, parseCaddyfileTitles } from '../src/caddyfileTitles.js';
 
 const env = { APP_DOMAIN: 'app.example.com' };
 
@@ -14,5 +14,30 @@ describe('parseCaddyfileTitles', () => {
         expect(parseCaddyfileTitles(caddyfile, env)).toEqual({
             'first.example.com': 'First', 'second.example.com': 'Second', 'third.example.com': 'Third',
         });
+    });
+});
+
+describe('editing a title', () => {
+    it.each([
+        ['a plain block', 'app.example.com {\n\trespond "ok"\n}'],
+        ['a comment on the opening line', 'app.example.com { # note\n\thandle {\n\t\trespond "ok"\n\t}\n}'],
+        ['an address over several lines', 'a.example.com,\nb.example.com {\n\trespond "ok"\n}'],
+        ['CRLF line endings', 'app.example.com {\r\n\trespond "ok"\r\n}'],
+    ])('adds one to %s and takes it out again', (_name, block) => {
+        const titled = injectTitleComment(block, ' App ');
+        expect(titled).toContain('\n\t# App\n');
+        expect(extractTitleComment(titled)).toEqual({ title: 'App', content: block });
+    });
+
+    it("doesn't take a nested block's comment for the title", () => {
+        const block = 'app.example.com {\n\thandle {\n\t\t# only here\n\t\trespond "ok"\n\t}\n}';
+        expect(extractTitleComment(block)).toEqual({ title: '', content: block });
+        expect(parseCaddyfileTitles(block, env)).toEqual({});
+    });
+
+    it('leaves content it cannot place a title in as it is', () => {
+        for (const content of ['app.example.com {', 'app.example.com {}', 'respond "ok"']) {
+            expect(injectTitleComment(content, 'App')).toBe(content);
+        }
     });
 });

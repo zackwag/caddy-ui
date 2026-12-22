@@ -289,7 +289,7 @@ export function backendEnvironment(directory, instance) {
     return { ...process.env, PORT: '3001', APP_VERSION: 'dev-caddy', ...ownedEnvironment(directory, instance) };
 }
 
-const APP_SETTING = /^(CADDY|UPTIME_HISTORY_|MAX_HISTORY)|^(JWT_SECRET|LOG_LEVEL|APP_VERSION|PORT)$/;
+const APP_SETTING = /^(CADDY|UPTIME_HISTORY_)|^(JWT_SECRET|LOG_LEVEL|APP_VERSION|PORT)$/;
 
 // For tests and captures: whatever the shell sets for the app is left out, so a
 // run depends only on its own overrides. Listens on a port the OS picks.

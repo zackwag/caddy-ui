@@ -1,25 +1,31 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { serve } from './fixtures/server.mjs';
-import { createCrossSiteMiddleware, crossSiteRejectionCode, isCrossSiteWrite, misnamedExternalUrlVariables } from '../src/middleware/crossSite.js';
+import { createCrossSiteMiddleware, misnamedExternalUrlVariables } from '../src/middleware/crossSite.js';
 
-function postThrough(configured, headers) {
+// 'next' when the write passes, otherwise the code it's refused with.
+function check(method, headers, configured) {
     let outcome;
-    const res = { locals: {}, status: () => res, json: body => { outcome = body.code; return res; } };
-    createCrossSiteMiddleware(configured)({ method: 'POST', headers }, res, () => { outcome = 'next'; });
+    const middleware = createCrossSiteMiddleware(configured);
+    try {
+        middleware({ method, headers }, {}, () => { outcome = 'next'; });
+    } catch (error) {
+        outcome = error.code;
+    }
     return outcome;
 }
+const postThrough = (configured, headers) => check('POST', headers, configured);
 
-describe('isCrossSiteWrite', () => {
+describe('cross-site writes', () => {
     it.each(['POST', 'PUT', 'PATCH', 'DELETE'])('rejects cross-site and same-site %s', method => {
-        expect(isCrossSiteWrite(method, { 'sec-fetch-site': 'cross-site' })).toBe(true);
-        expect(isCrossSiteWrite(method, { 'sec-fetch-site': 'same-site' })).toBe(true);
+        expect(check(method, { 'sec-fetch-site': 'cross-site' })).not.toBe('next');
+        expect(check(method, { 'sec-fetch-site': 'same-site' })).not.toBe('next');
     });
 
     it('allows same-origin Fetch Metadata and requests without browser-origin headers', () => {
-        expect(isCrossSiteWrite('POST', { 'sec-fetch-site': 'same-origin' })).toBe(false);
-        expect(isCrossSiteWrite('POST', { 'sec-fetch-site': 'none' })).toBe(false);
-        expect(isCrossSiteWrite('POST', {})).toBe(false);
+        expect(check('POST', { 'sec-fetch-site': 'same-origin' })).toBe('next');
+        expect(check('POST', { 'sec-fetch-site': 'none' })).toBe('next');
+        expect(check('POST', {})).toBe('next');
     });
 
     it.each([
@@ -35,7 +41,7 @@ describe('isCrossSiteWrite', () => {
         [{ origin: 'https://attacker.example', host: 'attacker.example',
             'x-forwarded-host': 'attacker.example', 'x-forwarded-proto': 'https' }, true],
     ])('validates browser origin headers %j (blocked=%s)', (headers, blocked) => {
-        expect(isCrossSiteWrite('POST', headers, new Set(['https://ui.example:8443']))).toBe(blocked);
+        expect(check('POST', headers, 'https://ui.example:8443') !== 'next').toBe(blocked);
     });
 
     it('rejects a Referer disguising an attacker host with the UI origin as userinfo', () => {
@@ -45,19 +51,19 @@ describe('isCrossSiteWrite', () => {
         // that secret scanners can mistake for a real credential-bearing URL.
         referer.username = expected.hostname;
         referer.password = expected.port;
-        expect(isCrossSiteWrite('POST', { referer: referer.href }, new Set([expected.origin]))).toBe(true);
+        expect(check('POST', { referer: referer.href }, expected.origin)).not.toBe('next');
     });
 
     it('requires configuration for browser-origin writes without trustworthy Fetch Metadata', () => {
-        expect(isCrossSiteWrite('POST', { origin: 'http://ui.lan:9877' })).toBe(true);
-        expect(isCrossSiteWrite('POST', { origin: 'null', 'sec-fetch-site': 'same-origin' })).toBe(true);
-        expect(isCrossSiteWrite('POST', { referer: 'http://ui.lan:9877/' })).toBe(true);
-        expect(isCrossSiteWrite('POST', { origin: 'https://ui.example', 'sec-fetch-site': 'same-origin' })).toBe(false);
-        expect(isCrossSiteWrite('POST', {})).toBe(false);
+        expect(check('POST', { origin: 'http://ui.lan:9877' })).not.toBe('next');
+        expect(check('POST', { origin: 'null', 'sec-fetch-site': 'same-origin' })).not.toBe('next');
+        expect(check('POST', { referer: 'http://ui.lan:9877/' })).not.toBe('next');
+        expect(check('POST', { origin: 'https://ui.example', 'sec-fetch-site': 'same-origin' })).toBe('next');
+        expect(check('POST', {})).toBe('next');
     });
 
     it.each(['GET', 'HEAD', 'OPTIONS'])('allows cross-site %s', method => {
-        expect(isCrossSiteWrite(method, { 'sec-fetch-site': 'cross-site' })).toBe(false);
+        expect(check(method, { 'sec-fetch-site': 'cross-site' })).toBe('next');
     });
 });
 
@@ -130,13 +136,13 @@ describe('crossSiteMiddleware', () => {
     });
 });
 
-describe('crossSiteRejectionCode', () => {
+describe('rejection codes', () => {
     it.each([
-        [{ 'sec-fetch-site': 'cross-site', origin: 'https://attacker.example' }, false, 'FORBIDDEN'],
-        [{ origin: 'null' }, false, 'FORBIDDEN'],
-        [{ referer: 'http://192.168.4.87:9877/' }, false, 'EXTERNAL_URL_REQUIRED'],
-    ])('classifies %j (configured=%s) as %s', (headers, configured, code) => {
-        expect(crossSiteRejectionCode(headers, configured)).toBe(code);
+        [{ 'sec-fetch-site': 'cross-site', origin: 'https://attacker.example' }, 'FORBIDDEN'],
+        [{ origin: 'null' }, 'FORBIDDEN'],
+        [{ referer: 'http://192.168.4.87:9877/' }, 'EXTERNAL_URL_REQUIRED'],
+    ])('refuses %j on an unconfigured backend with %s', (headers, code) => {
+        expect(postThrough(undefined, headers)).toBe(code);
     });
 
     it('tells an unconfigured backend apart from an unlisted origin', () => {

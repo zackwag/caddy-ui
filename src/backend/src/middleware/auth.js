@@ -35,11 +35,16 @@ export function authMiddleware(req, res, next) {
     next();
 }
 
-// Requires a management session for application-wide routes. API tokens are
-// limited to the instances they name, so even a management token can't reach these.
+// Requires a management session for application-wide routes. API tokens and
+// federation sessions are limited to the instances they name.
 export function sessionMiddleware(req, res, next) {
     if (req.apiToken) {
         throw new AppError('FORBIDDEN');
     }
     authMiddleware(req, res, next);
+}
+
+// The browser session a request belongs to. API tokens have none, so they never reach a remote.
+export function browserSessionId(req) {
+    return req.apiToken ? null : getAuthentication().sessions.readSession(req)?.id ?? null;
 }

@@ -34,6 +34,17 @@ async function signIn(store, remote, sessionId = 'browser-1') {
     return store.finish({ sessionId, state: query.get('state'), code: 'code' });
 }
 
+// The credential a request to the remote carries, or null when a sign-in is asked for instead.
+async function sentToken(store, remote, sessionId, instance = REMOTE) {
+    try {
+        await store.request(sessionId, instance, '/status');
+        return remote.calls.at(-1).token;
+    } catch (error) {
+        expect(error.code).toBe('REMOTE_SIGN_IN_REQUIRED');
+        return null;
+    }
+}
+
 describe('remote sessions', () => {
     it('sends the browser to the remote with a challenge, never the verifier', () => {
         const remote = fakeRemote();
@@ -46,9 +57,9 @@ describe('remote sessions', () => {
         const remote = fakeRemote();
         const store = createRemoteSessions({ fetch: remote.fetch });
         expect(await signIn(store, remote)).toBe('remote');
-        expect(store.token('browser-1', REMOTE)).toBe('cuf_1');
-        expect(store.token('browser-2', REMOTE)).toBeNull();
-        expect(store.token(null, REMOTE)).toBeNull();
+        expect(await sentToken(store, remote, 'browser-1', REMOTE)).toBe('cuf_1');
+        expect(await sentToken(store, remote, 'browser-2', REMOTE)).toBeNull();
+        expect(await sentToken(store, remote, null, REMOTE)).toBeNull();
     });
 
     it('lets only the session that started a sign-in finish it, once, within five minutes', async () => {
@@ -87,12 +98,12 @@ describe('remote sessions', () => {
         await signIn(store, remote);
         expect(revoked()).toEqual([['https://remote.example', '/federation/sessions/current', 'cuf_1']]);
         store.endSession('browser-1');
-        expect(store.token('browser-1', REMOTE)).toBeNull();
+        expect(await sentToken(store, remote, 'browser-1', REMOTE)).toBeNull();
         expect(revoked().at(-1)[2]).toBe('cuf_2');
 
         await signIn(store, remote, 'browser-2');
         store.forgetInstance('remote');
-        expect(store.token('browser-2', REMOTE)).toBeNull();
+        expect(await sentToken(store, remote, 'browser-2', REMOTE)).toBeNull();
         expect(revoked().at(-1)[2]).toBe('cuf_3');
     });
 
@@ -102,20 +113,33 @@ describe('remote sessions', () => {
         const store = createRemoteSessions({ fetch: remote.fetch, now: () => clock });
         await signIn(store, remote);
         clock += 3_600_000 - 1;
-        expect(store.token('browser-1', REMOTE)).toBe('cuf_1');
+        expect(await sentToken(store, remote, 'browser-1', REMOTE)).toBe('cuf_1');
         clock += 1;
-        expect(store.token('browser-1', REMOTE)).toBeNull();
+        expect(await sentToken(store, remote, 'browser-1', REMOTE)).toBeNull();
     });
 
     it('never sends a session to a backend it wasn\'t issued by', async () => {
         const remote = fakeRemote();
         const store = createRemoteSessions({ fetch: remote.fetch });
         await signIn(store, remote);
-        expect(store.token('browser-1', { ...REMOTE, remoteInstanceId: 'other' })).toBeNull();
+        expect(await sentToken(store, remote, 'browser-1', { ...REMOTE, remoteInstanceId: 'other' })).toBeNull();
         await signIn(store, remote);
-        expect(store.token('browser-1', { ...REMOTE, backendUrl: 'https://elsewhere.example' })).toBeNull();
-        expect(store.token('browser-1', REMOTE)).toBeNull();
+        expect(await sentToken(store, remote, 'browser-1', { ...REMOTE, backendUrl: 'https://elsewhere.example' })).toBeNull();
+        expect(await sentToken(store, remote, 'browser-1', REMOTE)).toBeNull();
         expect(remote.calls.filter(call => call.method === 'DELETE').map(call => [call.backendUrl, call.token]))
             .toEqual([['https://remote.example', 'cuf_1'], ['https://remote.example', 'cuf_2']]);
+    });
+
+    it('forgets a session the remote ended, but not one it refused a request for', async () => {
+        const remote = fakeRemote();
+        const store = createRemoteSessions({ fetch: remote.fetch });
+        await signIn(store, remote);
+        const refuse = status => remote.fetch.mockRejectedValueOnce(new AppError('REMOTE_AUTH_FAILED', { context: { status } }));
+        refuse(403);
+        await expect(store.request('browser-1', REMOTE, '/status')).rejects.toMatchObject({ code: 'REMOTE_AUTH_FAILED' });
+        expect(await sentToken(store, remote, 'browser-1')).toBe('cuf_1');
+        refuse(401);
+        await expect(store.request('browser-1', REMOTE, '/status')).rejects.toMatchObject({ code: 'REMOTE_SIGN_IN_REQUIRED' });
+        expect(await sentToken(store, remote, 'browser-1')).toBeNull();
     });
 });

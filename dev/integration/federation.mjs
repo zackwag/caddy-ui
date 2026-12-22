@@ -4,6 +4,9 @@ import { createServer as createHttpServer } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { DRIFT_CHECK_INTERVAL_MS } from '../../src/backend/src/configDrift.js';
+import { FEDERATION_TIMEOUT_MS } from '../../src/backend/src/federationTransport.js';
+import { UPSTREAM_CHECK_INTERVAL_MS } from '../../src/backend/src/upstreamChecks.js';
 import { forward, useTestStack } from './stack.mjs';
 
 // The central backend refuses loopback destinations, so it reaches the remote
@@ -200,16 +203,16 @@ test('a central caddy/ui manages a remote instance once an administrator approve
     assert.equal(stream.status, 200);
     assert.match(stream.headers.get('content-type'), /text\/event-stream/);
     const late = (async () => {
-        await delay(12000);
+        await delay(FEDERATION_TIMEOUT_MS + 2000);
         await fetch(remoteCaddy.httpUrl + '/error?case=federated-stream');
     })();
-    await streamUntil(stream, /federated-stream/, 20000);
+    await streamUntil(stream, /federated-stream/, FEDERATION_TIMEOUT_MS + 10000);
     await late;
 
     // Background work leaves the remote to its own backend: it never treats that
     // backend as a Caddy admin API or reads the remote's paths on this host.
-    // Covers an upstream round and a drift round (every 30 and 60 seconds).
-    await delay(65000);
+    // Covers an upstream round and a drift round.
+    await delay(Math.max(UPSTREAM_CHECK_INTERVAL_MS, DRIFT_CHECK_INTERVAL_MS) + 5000);
     const problems = (await central.api('/logs/app')).data.entries
         .filter(entry => ['warn', 'error'].includes(entry.level) && (entry.instanceId === id || entry.instance === 'Remote'
             || /\/config\/|Caddy API error/.test(entry.message + entry.path)));

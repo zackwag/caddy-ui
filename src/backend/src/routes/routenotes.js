@@ -7,7 +7,6 @@ import { getInstanceNotes, setInstanceNote } from '../routeNotes.js';
 
 const router = Router();
 
-// GET /api/route-notes -- the selected instance's notes
 router.get('/', async (req, res) => {
     const notes = getInstanceNotes(req.instance.id);
 

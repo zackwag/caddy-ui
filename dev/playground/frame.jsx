@@ -133,9 +133,9 @@ async function configurePreview(event) {
     config = next;
     const translationKey = JSON.stringify([next.locale, next.overrides]);
     if (translations !== translationKey) { observations.clear(); translations = translationKey; }
-    // Login's session-expired message, like the saved-label toast, is translated
-    // on mount. Recreate it when drafts or locale change to avoid stale wording.
-    const stateKey = scenario.setup === 'label-saved' || scenario.remountOnTranslation
+    // A message translated on mount, such as a toast, keeps its old wording.
+    // Recreate it when drafts or locale change.
+    const stateKey = scenario.remountOnTranslation
         ? JSON.stringify([scenario.id, next.locale, next.overrides]) : scenario.id;
     if (configuredState !== stateKey) {
         misses.clear(); observations.clear(); setupStep = 0;

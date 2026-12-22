@@ -7,17 +7,7 @@ describe('i18n integration', () => {
     afterEach(async () => {
         vi.unstubAllGlobals();
         await loadLocale('en');
-        additionalFonts.configure([]);
         vi.restoreAllMocks();
-    });
-
-    it('lazy-loads the German catalog', async () => {
-        const english = i18n.t('test.languageLoaded');
-
-        await loadLocale('de');
-
-        expect(i18n.language).toBe('de');
-        expect(i18n.t('test.languageLoaded')).not.toBe(english);
     });
 
     it('falls back to English for keys missing from a locale', async () => {
@@ -54,10 +44,8 @@ describe('i18n integration', () => {
 
         for (const locale of enabled) {
             await loadLocale(locale);
-            const probe = i18n.t('test.languageLoaded');
-
-            expect(probe).toBeTruthy();
-            expect(probe).not.toBe('test.languageLoaded');
+            expect(i18n.resolvedLanguage).toBe(locale);
+            expect(i18n.getResource(locale, 'translation', 'test.languageLoaded')).toBeTruthy();
         }
     });
 
@@ -76,10 +64,10 @@ describe('i18n integration', () => {
         expect(documentElement).toMatchObject({ lang: 'en', dir: 'ltr' });
     });
 
-    it('loads a font the language API offers when its locale is selected', async () => {
+    it('loads a language\'s font when its locale is selected', async () => {
         vi.stubGlobal('localStorage', { getItem: () => null });
         vi.stubGlobal('fetch', vi.fn(async () => new Response(
-            JSON.stringify({ languages: ['en', 'ar'], fonts: ['ar'] }),
+            JSON.stringify({ languages: ['en', 'ar'] }),
             { headers: { 'Content-Type': 'application/json' } },
         )));
         const load = vi.spyOn(additionalFonts, 'load').mockResolvedValue();

@@ -67,7 +67,6 @@ export const ERROR_MESSAGES = Object.freeze({
     REMOTE_UNAVAILABLE: 'errors.remoteUnavailable',
     REMOTE_SIGN_IN_REQUIRED: 'errors.remoteSignInRequired',
     REMOTE_AUTH_FAILED: 'errors.remoteAuthFailed',
-    REMOTE_REQUEST_FAILED: 'errors.remoteRequestFailed',
     REMOTE_LOOP: 'errors.remoteLoop',
     FEDERATION_CLIENT_NOT_ALLOWED: 'errors.federationClientNotAllowed',
     FEDERATION_CODE_INVALID: 'errors.federationCodeInvalid',

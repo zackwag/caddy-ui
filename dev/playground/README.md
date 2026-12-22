@@ -190,8 +190,7 @@ keys, 10 certificate-row labels and 10 uptime summary/table labels. `instances-l
 unavailable Docker socket. It creates a local-mode instance through the API, captures its
 reads while Caddy has servers and after those servers are removed, then deletes only that
 private instance to capture the empty registry. Discovery's empty result is the backend's
-real Docker-unavailable fallback; capture never discovers unrelated host containers. The
-recorded empty-registry server-label read retains its actual HTTP 503 response.
+real Docker-unavailable fallback; capture never discovers unrelated host containers.
 
 Add/edit forms, field validation, removal confirmation and discovery use their real handlers.
 Cached messages are prepared again after translation changes; ordinary form drafts stay local
@@ -292,6 +291,7 @@ The translation policy in CONTRIBUTING.md still applies; this tool does not auth
 ```sh
 npm ci --prefix src/backend  # supplies ESLint for shared tooling lint
 npm test --prefix src/frontend
+npm run test:playground
 npm run lint --prefix src/frontend -- --max-warnings=0
 npm run lint:dev-caddy
 npm run i18n:preview:build
@@ -303,8 +303,8 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run i18n:preview:check
 ```
 
 The browser check starts and stops its own Vite server on an OS-assigned port. It needs no
-backend or Docker and is not invoked by CI. An API connection-error log during its deliberately
-unrecorded-write probe is expected. Frontend unit tests still cover playground logic; `npm run lint:dev-caddy` covers
+backend or Docker, and CI runs it. An API connection-error log during its deliberately
+unrecorded-write probe is expected. `npm run test:playground` covers playground logic; `npm run lint:dev-caddy` covers
 the relocated tool and browser code using the shared application rules.
 It walks all 27 new keys in their actual component DOM, edits and resets each one, checks
 session-message refresh across locales, verifies theme-export interpolation and download,
@@ -313,7 +313,7 @@ It also edits and resets every one of the 30 notification settings keys, checks 
 provider states, and proves that attempted notification saves/sends do not reach a server.
 It also edits and resets every one of the 43 observability keys, checks interpolation context,
 local route-check toggles, log-form state retention and reset, search results, and blocked
-Metrics/Logs configuration writes. These browser checks remain optional and are not added to CI.
+Metrics/Logs configuration writes.
 
 It also edits and resets all 33 TLS/sidebar keys, checks TLS filter refresh and version
 interpolation, and verifies bounded sidebar frames and blocked root CA downloads.

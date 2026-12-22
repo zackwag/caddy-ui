@@ -13,8 +13,6 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
       prs_created: ${{ steps.release.outputs.prs_created }}
       pr: ${{ steps.release.outputs.pr }}
     steps:
@@ -27,9 +25,6 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.prs_created == 'true'
     runs-on: ubuntu-latest
-    env:
-      DOCKERHUB_BACKEND_PATH: src/backend/DOCKERHUB.md
-      DOCKERHUB_FRONTEND_PATH: src/frontend/DOCKERHUB.md
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,7 +43,7 @@ jobs:
 
       - name: Commit generated descriptions
         run: |
-          git add -- "$DOCKERHUB_BACKEND_PATH" "$DOCKERHUB_FRONTEND_PATH"
+          git add -- src/backend/DOCKERHUB.md src/frontend/DOCKERHUB.md
 
           if git diff --cached --quiet; then
             echo "Docker Hub descriptions are already current."

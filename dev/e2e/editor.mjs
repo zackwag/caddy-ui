@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import en from '../../src/frontend/src/i18n/locales/en.js';
+import { until } from '../dev-caddy/harness.mjs';
 import { apiSignIn, useBrowserFixture } from './fixture.mjs';
 
 // CodeMirror's tab focus mode toggle from the default keymap.
@@ -751,10 +752,16 @@ test('an instance env file set on the Instances page adds its names to the edito
     await editor.locator('.cm-content').click();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.insertText('env.test {\n\t\n}');
-    await editor.locator('.cm-line').nth(1).click({ button: 'right' });
     const menu = page.getByRole('menu', { name: en.caddyfile.insertSnippet });
     // From the env file inside the Caddy container, next to the container's own environment
-    await menu.getByRole('menuitem', { name: '{$PRETTY_NAME}', exact: true }).waitFor();
+    const fromFile = menu.getByRole('menuitem', { name: '{$PRETTY_NAME}', exact: true });
+    // An open menu keeps the names loaded before it opened, so reopen it until they have
+    await until(async () => {
+        await page.keyboard.press('Escape');
+        await editor.locator('.cm-line').nth(1).click({ button: 'right' });
+        await menu.waitFor();
+        return fromFile.isVisible();
+    }, Boolean, { message: 'The env file names never reached the snippet menu' });
     await menu.getByRole('menuitem', { name: '{$PATH}', exact: true }).waitFor();
     await page.keyboard.press('Escape');
 });

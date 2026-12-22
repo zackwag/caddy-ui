@@ -1,13 +1,9 @@
 // Optional font failures must not prevent a catalog or its system fallback loading.
 export function createFontLoader(loaders, warn = console.warn) {
-    let enabled = new Set();
     const loaded = new Map();
     return {
-        configure(fonts) {
-            enabled = new Set(Array.isArray(fonts) ? fonts.filter(font => Object.hasOwn(loaders, font)) : []);
-        },
         async load(locale) {
-            if (!enabled.has(locale)) {
+            if (!Object.hasOwn(loaders, locale)) {
                 return;
             }
             if (!loaded.has(locale)) {

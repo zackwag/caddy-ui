@@ -8,7 +8,7 @@ const instances = vi.hoisted(() => [
     { id: 'i1', name: 'Main', adminUrl: 'http://localhost:2019' },
     { id: 'i10', name: 'Other', adminUrl: 'http://localhost:2020' },
 ]);
-vi.mock('../src/instances.js', () => ({ getInstances: () => instances }));
+vi.mock('../src/instances.js', () => ({ findInstance: id => instances.find(instance => instance.id === id), getInstances: () => instances }));
 
 vi.mock('../src/logger.js', () => ({
     default: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },

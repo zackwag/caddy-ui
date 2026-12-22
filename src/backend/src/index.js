@@ -40,10 +40,10 @@ import { loadRouteNotes, releaseInstanceNotes } from './routeNotes.js';
 import { getAllServerNames, loadServerNames, removeInstanceServerNames } from './serverNames.js';
 import { loadSettings } from './settings.js';
 import { initUptimeHistory } from './uptimeHistory.js';
-import { getUpdateInfo, noteFrontendVersion, startUpdateCheck } from './updateCheck.js';
+import { APP_VERSION, getUpdateInfo, noteFrontendVersion, startUpdateCheck } from './updateCheck.js';
 import { forgetConfigDrift, onExternalConfigurationChange, startConfigDriftMonitor } from './configDrift.js';
 import { createProxyTrust } from './trustedProxies.js';
-import { getAvailableFonts, getEnabledLanguages } from './languages.js';
+import { getEnabledLanguages } from './languages.js';
 import { remoteSessions } from './remoteSessions.js';
 import { AppError } from './AppError.js';
 import { federationMiddleware } from './middleware/federation.js';
@@ -56,7 +56,6 @@ const externalUrl = process.env.CADDY_UI_EXTERNAL_URL;
 const publicMetrics = process.env.CADDY_UI_PUBLIC_METRICS === 'true';
 const authentication = await initializeAuthentication({ externalUrls: parseExternalUrls(externalUrl), publicMetrics });
 const app = express();
-const APP_VERSION = process.env.APP_VERSION || 'dev';
 const proxyTrust = await createProxyTrust(process.env.CADDY_UI_TRUSTED_PROXIES);
 app.set('trust proxy', proxyTrust.trust);
 app.use(express.json());
@@ -137,7 +136,7 @@ app.use('/api/auth', authLimiter, authRouter);
 app.get('/api/version', (req, res) => {
     const frontend = typeof req.query.frontend === 'string' ? req.query.frontend.slice(0, 64) : null;
     noteFrontendVersion(frontend);
-    res.json({ version: APP_VERSION, update: getUpdateInfo({ backend: APP_VERSION, frontend }) });
+    res.json({ version: APP_VERSION, update: getUpdateInfo(frontend) });
 });
 
 // Instance, settings, custom-theme and notification routes require a session but not instance middleware
@@ -154,10 +153,7 @@ app.use('/api/notifications', sessionMiddleware, notificationsRouter);
 app.use('/api/audit', sessionMiddleware, auditRouter);
 
 // GET /api/languages -- always public, non-sensitive
-app.get('/api/languages', (req, res) => res.json({
-    languages: getEnabledLanguages(),
-    fonts: getAvailableFonts(),
-}));
+app.get('/api/languages', (req, res) => res.json({ languages: getEnabledLanguages() }));
 // caddy/ui application logs are global and must remain available even when
 // there is no valid Caddy instance to attach to the request.
 app.use('/api/logs/app', sessionMiddleware, appLogsRouter);
@@ -165,8 +161,8 @@ app.use('/api/logs/app', sessionMiddleware, appLogsRouter);
 // Metrics reads are public if CADDY_UI_PUBLIC_METRICS=true, otherwise they
 // require auth. Configuring metrics always does.
 const metricsAuth = publicMetrics ? [] : [authMiddleware];
-// Public metrics cover this backend's own Caddy. A remote's are read with its
-// management token, so they still need a session or a token for that instance.
+// Public metrics cover this backend's own Caddy. A remote's are read with
+// the browser session's sign-in there, so they still need that session.
 const remoteMetricsAuth = (req, res, next) => (publicMetrics && isRemoteInstance(req.instance) ? authMiddleware(req, res, next) : next());
 app.get('/api/metrics/raw', metricsAuth, instanceMiddleware, remoteMetricsAuth, federationMiddleware, rawMetrics);
 app.get('/api/metrics', metricsAuth, instanceMiddleware, remoteMetricsAuth, federationMiddleware, metricsSummary);
@@ -237,7 +233,6 @@ const server = app.listen(BACKEND_PORT, error => {
     logger.info(`Caddy instances`, { instances: getInstances().map(({ id, adminUrl, configPath }) => ({ id, adminUrl, configPath })) });
     logger.info(`Public metrics`, { enabled: publicMetrics });
     logger.info(`Enabled languages`, { languages: getEnabledLanguages() });
-    logger.info(`Available UI fonts`, { languages: getAvailableFonts() });
     // Launchers using IPC can discover an OS-assigned port after it is bound.
     if (process.connected) {
         process.send({ type: 'caddy-ui:listening', port });

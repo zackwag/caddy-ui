@@ -191,12 +191,7 @@ export async function deleteCertificate(instance, domain, issuer) {
     if (typeof domain !== 'string' || !CERTIFICATE_DOMAIN.test(domain)) {
         throw new AppError('VALIDATION_FAILED', { context: { field: 'domain' } });
     }
-    let certs;
-    try {
-        certs = await listCertificates(instance);
-    } catch (err) {
-        throw asAppError(err, 'CERTIFICATE_READ_FAILED', { instanceId: instance.id });
-    }
+    const certs = await listCertificates(instance);
     const candidates = certs.filter(cert => cert.domain === domain && cert.deletable && (!issuer || cert.issuerDir === issuer));
     const target = candidates.find(cert => cert.isInternal) ?? candidates[0];
     if (!target) {

@@ -129,38 +129,34 @@ async function caddyRequest(method, path, body, adminUrl, { ifMatch } = {}) {
     const start = Date.now();
     logger.debug(`Caddy API request`, { method, path, adminUrl });
 
+    let res, text;
     try {
         const headers = ifMatch ? { ...HEADERS, 'If-Match': ifMatch } : HEADERS;
         const options = { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined };
         const label = `${method} ${path}`;
-        const res = method === 'GET'
+        res = method === 'GET'
             ? await withTimeout(fetchIdempotent(url, options), timeoutMs, label)
             : await configWrite(adminUrl, label, url, options);
-
-        const elapsed = Date.now() - start;
-
-        if (!res.ok) {
-            const text = await res.text();
-            // A failed precondition is Caddy guarding a concurrent change, not a fault
-            const log = res.status === 412 ? logger.warn : logger.error;
-            log.call(logger, `Caddy API error`, { method, path, status: res.status, elapsed, body: text.slice(0, 200) });
-            throw Object.assign(new Error(`Caddy API error: ${res.status} ${text}`), { status: res.status });
-        }
-
-        logger.debug(`Caddy API response`, { method, path, status: res.status, elapsed });
-        const etag = res.headers.get('etag');
-        const text = await res.text();
-        if (!text) {
-            return { value: null, etag };
-        }
-        try { return { value: JSON.parse(text), etag }; } catch { return { value: text, etag }; }
+        text = await res.text();
     } catch (err) {
-        const elapsed = Date.now() - start;
-        if (!err.message.includes('Caddy API error')) {
-            logger.error(`Caddy API failed`, { method, path, elapsed, error: err.message });
-        }
+        logger.error(`Caddy API failed`, { method, path, elapsed: Date.now() - start, error: err.message });
         throw err;
     }
+
+    const elapsed = Date.now() - start;
+    if (!res.ok) {
+        // A failed precondition is Caddy guarding a concurrent change, not a fault
+        const log = res.status === 412 ? logger.warn : logger.error;
+        log.call(logger, `Caddy API error`, { method, path, status: res.status, elapsed, body: text.slice(0, 200) });
+        throw Object.assign(new Error(`Caddy API error: ${res.status} ${text}`), { status: res.status });
+    }
+
+    logger.debug(`Caddy API response`, { method, path, status: res.status, elapsed });
+    const etag = res.headers.get('etag');
+    if (!text) {
+        return { value: null, etag };
+    }
+    try { return { value: JSON.parse(text), etag }; } catch { return { value: text, etag }; }
 }
 
 const valueOf = response => response.value;
@@ -275,27 +271,25 @@ export async function caddyLoad(caddyfileContent, adminUrl) {
     const start = Date.now();
     logger.info(`Caddy reload initiated`, { adminUrl });
 
+    let res, rejection;
     try {
-        const res = await configWrite(adminUrl, 'POST /load', url, {
+        res = await configWrite(adminUrl, 'POST /load', url, {
             method: 'POST',
             headers: { 'Content-Type': 'text/caddyfile', ...IDENTITY },
             body: caddyfileContent,
         });
-
-        const elapsed = Date.now() - start;
-
         if (!res.ok) {
-            const text = await res.text();
-            logger.error(`Caddy reload failed`, { status: res.status, elapsed, body: text.slice(0, 200) });
-            throw new Error(`Caddy reload failed: ${text}`);
+            rejection = await res.text();
         }
-
-        logger.info(`Caddy reload complete`, { elapsed });
     } catch (err) {
-        const elapsed = Date.now() - start;
-        if (!err.message.includes('Caddy reload failed')) {
-            logger.error(`Caddy reload error`, { elapsed, error: err.message });
-        }
+        logger.error(`Caddy reload error`, { elapsed: Date.now() - start, error: err.message });
         throw err;
     }
+
+    const elapsed = Date.now() - start;
+    if (!res.ok) {
+        logger.error(`Caddy reload failed`, { status: res.status, elapsed, body: rejection.slice(0, 200) });
+        throw new Error(`Caddy reload failed: ${rejection}`);
+    }
+    logger.info(`Caddy reload complete`, { elapsed });
 }

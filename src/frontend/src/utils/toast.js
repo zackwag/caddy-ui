@@ -12,7 +12,7 @@ export function createToast(center, t) {
         return {
             fail(error) {
                 if (error.code !== 'NO_INSTANCES') {
-                    center.notify(localizeError(error, t), 'error', error, { mode: 'state', key });
+                    center.notify(localizeError(error, t), 'error', error, key);
                 }
             },
             recover: () => center.recover(key),

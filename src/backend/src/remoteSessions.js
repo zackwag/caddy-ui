@@ -1,11 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { AppError } from './AppError.js';
 import { federationFetch } from './federationTransport.js';
-import { getAuthentication } from './middleware/auth.js';
+import { DEFAULT_INSTANCE_ID } from './instances.js';
 import logger from './logger.js';
 
 const PENDING_MS = 5 * 60 * 1000;
 const REVOKE_TIMEOUT_MS = 3000;
+
+// Which instance on its remote a remote instance stands for.
+const remoteIdOf = instance => instance.remoteInstanceId || DEFAULT_INSTANCE_ID;
 
 // The central side of federation. Each browser session here signs in to each
 // remote itself, and keeps what it gets only as long as it lasts: process-local,
@@ -17,6 +20,24 @@ export function createRemoteSessions({ now = Date.now, fetch = federationFetch, 
     function revokeRemotely(link) {
         fetch(link.backendUrl, '/federation/sessions/current', { method: 'DELETE', token: link.token, signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS) })
             .catch(error => logger.warn(`Could not end a remote session at ${link.backendUrl}: ${error.message}`));
+    }
+
+    // Only for the remote it was issued by: an instance repointed since then
+    // must not send it to its new backend URL.
+    function tokenFor(sessionId, instance) {
+        const link = links.get(sessionId)?.get(instance.id);
+        if (!link) {
+            return null;
+        }
+        const moved = link.backendUrl !== instance.backendUrl || link.remoteInstanceId !== remoteIdOf(instance);
+        if (moved || link.expires <= now()) {
+            links.get(sessionId).delete(instance.id);
+            if (moved) {
+                revokeRemotely(link);
+            }
+            return null;
+        }
+        return link.token;
     }
 
     return {
@@ -32,7 +53,7 @@ export function createRemoteSessions({ now = Date.now, fetch = federationFetch, 
             }
             const state = randomBytes(32).toString('base64url');
             const verifier = randomBytes(32).toString('base64url');
-            const remoteInstanceId = instance.remoteInstanceId || 'default';
+            const remoteInstanceId = remoteIdOf(instance);
             pending.set(state, { sessionId, instanceId: instance.id, backendUrl: instance.backendUrl, remoteInstanceId, client, verifier, expires: now() + PENDING_MS });
             const query = new URLSearchParams({ client, instance: remoteInstanceId, challenge: createHash('sha256').update(verifier).digest('base64url'), state });
             return `${instance.backendUrl}/federation/authorize?${query}`;
@@ -66,27 +87,24 @@ export function createRemoteSessions({ now = Date.now, fetch = federationFetch, 
             return entry.instanceId;
         },
 
-        // Only for the remote it was issued by: an instance repointed since then
-        // must not send it to its new backend URL.
-        token(sessionId, instance) {
-            const link = links.get(sessionId)?.get(instance.id);
-            if (!link) {
-                return null;
+        // A request to the instance on its remote, as this browser session signed
+        // in there. Throws REMOTE_SIGN_IN_REQUIRED when it hasn't, or no longer is.
+        async request(sessionId, instance, path, options) {
+            const token = tokenFor(sessionId, instance);
+            const signInRequired = cause => new AppError('REMOTE_SIGN_IN_REQUIRED', { cause, context: { instanceId: instance.id } });
+            if (!token) {
+                throw signInRequired();
             }
-            const moved = link.backendUrl !== instance.backendUrl || link.remoteInstanceId !== (instance.remoteInstanceId || 'default');
-            if (moved || link.expires <= now()) {
-                links.get(sessionId).delete(instance.id);
-                if (moved) {
-                    revokeRemotely(link);
+            try {
+                return await fetch(instance.backendUrl, path, { ...options, token, remoteInstanceId: remoteIdOf(instance) });
+            } catch (error) {
+                // The remote ended the session: it expired, or was revoked there.
+                if (error.code === 'REMOTE_AUTH_FAILED' && error.context.status === 401) {
+                    links.get(sessionId)?.delete(instance.id);
+                    throw signInRequired(error);
                 }
-                return null;
+                throw error;
             }
-            return link.token;
-        },
-
-        // The remote no longer accepts it: it expired, or was revoked there.
-        forget(sessionId, instanceId) {
-            links.get(sessionId)?.delete(instanceId);
         },
 
         // This browser session ended: sign-out, expiry or a credential change here.
@@ -115,8 +133,3 @@ export function createRemoteSessions({ now = Date.now, fetch = federationFetch, 
 }
 
 export const remoteSessions = createRemoteSessions();
-
-// The browser session a request belongs to. API tokens have none, so they never reach a remote.
-export function centralSessionId(req) {
-    return req.apiToken ? null : getAuthentication().sessions.readSession(req)?.id ?? null;
-}

@@ -3,17 +3,9 @@
 export const MAX_VISIBLE_TOASTS = 4;
 const TOAST_DURATION_MS = 6000;
 
-// A state error represents a continuing incident; an event represents one
-// user action. Correlation IDs are intentionally NOT part of deduplication.
-
 // Framework-independent store so duplicate suppression, recovery and timer
 // behavior can be tested without rendering React.
-export function createNotificationCenter({
-    schedule = setTimeout,
-    cancel = clearTimeout,
-    durationMs = TOAST_DURATION_MS,
-    maxVisible = MAX_VISIBLE_TOASTS,
-} = {}) {
+export function createNotificationCenter() {
     let toasts = [];
     let sequence = 0;
     const incidents = new Set();
@@ -27,7 +19,7 @@ export function createNotificationCenter({
     };
     const cancelToastTimer = id => {
         if (timers.has(id)) {
-            cancel(timers.get(id));
+            clearTimeout(timers.get(id));
             timers.delete(id);
         }
     };
@@ -40,36 +32,31 @@ export function createNotificationCenter({
         publish();
     };
 
-    function notify(msg, type = 'info', diagnostic = null, policy = {}) {
-        const mode = policy?.mode ?? 'event';
-        const key = policy?.key;
-        if (mode !== 'event' && mode !== 'state') {
-            throw new TypeError('Notification mode must be event or state');
-        }
-        if (mode === 'state' && (typeof key !== 'string' || !key.trim())) {
-            throw new TypeError('State notifications require a stable incident key');
-        }
-        if (mode === 'state') {
-            if (incidents.has(key)) {
+    // `incidentKey` names a continuing incident, shown once until it recovers.
+    // Without one, the toast is about a single user action. Correlation IDs are
+    // intentionally NOT part of deduplication.
+    function notify(msg, type = 'info', diagnostic = null, incidentKey = null) {
+        if (incidentKey) {
+            if (incidents.has(incidentKey)) {
                 return false;
             }
-            incidents.add(key);
+            incidents.add(incidentKey);
         }
         const toast = {
             id: String(++sequence), msg, type,
             code: diagnostic?.code || diagnostic?.warningCode || null,
             requestId: diagnostic?.requestId || null,
-            ...(mode === 'state' ? { incidentKey: key } : {}),
+            incidentKey,
         };
         toasts = [...toasts, toast];
-        if (toasts.length > maxVisible) {
-            const removed = toasts.slice(0, toasts.length - maxVisible);
-            toasts = toasts.slice(-maxVisible);
+        if (toasts.length > MAX_VISIBLE_TOASTS) {
+            const removed = toasts.slice(0, toasts.length - MAX_VISIBLE_TOASTS);
+            toasts = toasts.slice(-MAX_VISIBLE_TOASTS);
             for (const old of removed) {
                 cancelToastTimer(old.id);
             }
         }
-        timers.set(toast.id, schedule(() => dismiss(toast.id), durationMs));
+        timers.set(toast.id, setTimeout(() => dismiss(toast.id), TOAST_DURATION_MS));
         publish();
         return true;
     }

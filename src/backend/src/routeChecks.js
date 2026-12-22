@@ -4,14 +4,14 @@ import { isIP } from 'net';
 import tls from 'tls';
 import { caddyLocalRootCertificate } from './caddy.js';
 import { getServers } from './observations.js';
-import { getHost } from './upstreamChecks.js';
 import { ROUTE_CHECK_USER_AGENT } from './ownRequests.js';
+import { getHost, listServerRoutes } from './routeConfig.js';
 
 const PROBE_TIMEOUT_MS = 5000;
 
 // First TCP port a server listens on. Listen addresses look like ":443",
 // "0.0.0.0:8443" or "tcp/:443"; "udp/..." entries are HTTP/3 and skipped.
-export function getListenPort(server) {
+function getListenPort(server) {
     for (const addr of server.listen || []) {
         if (/^udp\d?\//.test(addr)) {
             continue;
@@ -26,7 +26,7 @@ export function getListenPort(server) {
 
 // Caddy serves HTTPS on every listener except the HTTP port, unless automatic
 // HTTPS is disabled for the server and it has no explicit TLS policies.
-export function getServerScheme(server, port) {
+function getServerScheme(server, port) {
     if (port === 80) {
         return 'http';
     }
@@ -53,14 +53,12 @@ export function routeCheckTarget(server, route) {
 export function collectRouteTargets(servers, exclude = []) {
     const excluded = new Set(exclude.map(h => h.toLowerCase()));
     const targets = new Map();
-    for (const [serverName, server] of Object.entries(servers || {})) {
-        for (const route of server.routes || []) {
-            const target = routeCheckTarget(server, route);
-            if (!target || targets.has(target.host) || excluded.has(target.host.toLowerCase())) {
-                continue;
-            }
-            targets.set(target.host, { ...target, server: serverName });
+    for (const { serverName, server, route } of listServerRoutes(servers)) {
+        const target = routeCheckTarget(server, route);
+        if (!target || targets.has(target.host) || excluded.has(target.host.toLowerCase())) {
+            continue;
         }
+        targets.set(target.host, { ...target, server: serverName });
     }
     return [...targets.values()];
 }

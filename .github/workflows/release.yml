@@ -36,104 +36,36 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   docker-backend:
-    runs-on: ubuntu-latest
     needs: release-info
-    outputs:
-      version: ${{ steps.meta.outputs.version }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.release-info.outputs.target_ref }}
-
-      # Older tags and PR branches may still use the pre-migration layout.
-      - name: Resolve build context
-        id: context
-        run: |
-          path=./src/backend
-          if [ ! -f "$path/Dockerfile" ]; then path=./backend; fi
-          test -f "$path/Dockerfile"
-          echo "path=$path" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-qemu-action@v4
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - uses: docker/metadata-action@v6
-        id: meta
-        with:
-          images: zackwag/caddy-ui-backend
-          tags: |
-            type=raw,value=${{ needs.release-info.outputs.version }}
-            type=raw,value=${{ needs.release-info.outputs.major_minor }},enable=${{ needs.release-info.outputs.version != needs.release-info.outputs.major_minor }}
-            type=raw,value=latest,enable=${{ github.event_name == 'push' }}
-
-      - uses: docker/build-push-action@v7
-        with:
-          context: ${{ steps.context.outputs.path }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          pull: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            APP_VERSION=${{ needs.release-info.outputs.version }}
-          cache-from: type=gha,scope=stable-backend
-          cache-to: type=gha,scope=stable-backend,mode=max
+    uses: ./.github/workflows/image.yml
+    with:
+      component: backend
+      channel: stable
+      ref: ${{ needs.release-info.outputs.target_ref }}
+      version: ${{ needs.release-info.outputs.version }}
+      tags: |
+        type=raw,value=${{ needs.release-info.outputs.version }}
+        type=raw,value=${{ needs.release-info.outputs.major_minor }},enable=${{ needs.release-info.outputs.version != needs.release-info.outputs.major_minor }}
+        type=raw,value=latest,enable=${{ github.event_name == 'push' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
   docker-frontend:
-    runs-on: ubuntu-latest
     needs: release-info
-    outputs:
-      version: ${{ steps.meta.outputs.version }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.release-info.outputs.target_ref }}
-
-      # Older tags and PR branches may still use the pre-migration layout.
-      - name: Resolve build context
-        id: context
-        run: |
-          path=./src/frontend
-          if [ ! -f "$path/Dockerfile" ]; then path=./frontend; fi
-          test -f "$path/Dockerfile"
-          echo "path=$path" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-qemu-action@v4
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - uses: docker/metadata-action@v6
-        id: meta
-        with:
-          images: zackwag/caddy-ui-frontend
-          tags: |
-            type=raw,value=${{ needs.release-info.outputs.version }}
-            type=raw,value=${{ needs.release-info.outputs.major_minor }},enable=${{ needs.release-info.outputs.version != needs.release-info.outputs.major_minor }}
-            type=raw,value=latest,enable=${{ github.event_name == 'push' }}
-
-      - uses: docker/build-push-action@v7
-        with:
-          context: ${{ steps.context.outputs.path }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          pull: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            APP_VERSION=${{ needs.release-info.outputs.version }}
-          cache-from: type=gha,scope=stable-frontend
-          cache-to: type=gha,scope=stable-frontend,mode=max
+    uses: ./.github/workflows/image.yml
+    with:
+      component: frontend
+      channel: stable
+      ref: ${{ needs.release-info.outputs.target_ref }}
+      version: ${{ needs.release-info.outputs.version }}
+      tags: |
+        type=raw,value=${{ needs.release-info.outputs.version }}
+        type=raw,value=${{ needs.release-info.outputs.major_minor }},enable=${{ needs.release-info.outputs.version != needs.release-info.outputs.major_minor }}
+        type=raw,value=latest,enable=${{ github.event_name == 'push' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
   dockerhub-docs:
     runs-on: ubuntu-latest
@@ -169,21 +101,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Feeds the backend's update check (src/backend/src/updateCheck.js); only
-      # images that actually pushed are recorded
       - name: Record pushed images in versions.json
         env:
           BACKEND: ${{ needs.docker-backend.result == 'success' && needs.release-info.outputs.version || '' }}
           FRONTEND: ${{ needs.docker-frontend.result == 'success' && needs.release-info.outputs.version || '' }}
-        run: |
-          ARGS=()
-          if [ -n "$BACKEND" ]; then ARGS+=("backend=$BACKEND"); fi
-          if [ -n "$FRONTEND" ]; then ARGS+=("frontend=$FRONTEND"); fi
-          if [ ${#ARGS[@]} -eq 0 ]; then
-            echo "No images pushed; nothing to record."
-            exit 0
-          fi
-          .github/scripts/publish-versions.sh stable "${ARGS[@]}"
+        run: .github/scripts/publish-versions.sh stable "backend=$BACKEND" "frontend=$FRONTEND"
 
   release-notes:
     runs-on: ubuntu-latest

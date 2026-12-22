@@ -8,7 +8,6 @@ import { resultsByUpstream } from '../upstreamChecks.js';
 
 const router = Router();
 
-// GET /api/status
 router.get('/', async (req, res) => {
     const adminUrl = req.instance.adminUrl;
     const [config, metrics, upstreamChecks] = await Promise.allSettled([
@@ -48,7 +47,6 @@ router.get('/', async (req, res) => {
     });
 });
 
-// GET /api/status/process
 router.get('/process', async (req, res) => {
     try {
         const [samples, version] = await Promise.all([

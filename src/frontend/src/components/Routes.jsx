@@ -9,7 +9,7 @@ import { DEFAULT_SETTINGS } from "../settings.js";
 import { apiFetch } from "../utils/api.js";
 import { localizeError } from "../utils/errorMessages.js";
 import { formatPercent } from "../utils/format.js";
-import { compareUptime, getRouteHost, getRouteTitle, STATUS_LABEL_KEYS } from "../utils/routes.js";
+import { compareUptime, getRouteHost, getRouteTitle, isTracked, STATUS_LABEL_KEYS } from "../utils/routes.js";
 import CaddyfileEditor from "./CaddyfileEditor.jsx";
 import HealthDot from "./HealthDot.jsx";
 import { UtilityIcon } from "./Icons.jsx";
@@ -206,19 +206,22 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
         } catch (e) { failRouteEdit(e); }
     };
 
-    const deleteCaddyfileBlock = async (domain) => {
-        if (!await confirm(t("routes.deleteCaddyfileConfirm"), { confirmLabel: t("common.delete"), danger: true })) {
+    const removeRoute = async (path, domain, question) => {
+        if (!await confirm(question, { confirmLabel: t("common.delete"), danger: true })) {
             return;
         }
         try {
-            const result = await apiFetch(`/routes/caddyfile/${encodeURIComponent(domain)}`, { method: "DELETE" });
+            const result = await apiFetch(path, { method: "DELETE" });
             if (notes[domain]) {
                 await saveNote(domain, "").catch(() => { });
             }
             toast.saved(result, t("routes.removed"));
             setEditModal(null); load();
-        } catch (e) { toast.error(e); }
+        } catch (e) { failRouteEdit(e); }
     };
+
+    const deleteCaddyfileBlock = domain => removeRoute(`/routes/caddyfile/${encodeURIComponent(domain)}`, domain, t("routes.deleteCaddyfileConfirm"));
+    const deleteRoute = (id, domain) => removeRoute(`/routes/${id}`, domain, t("routes.deleteConfirm"));
 
     const handleEditSave = async ({ form, title, content }) => {
         const { domain, id, isCaddyfileManaged, notice } = editModal;
@@ -241,19 +244,6 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
                 }
             }
             setEditModal(null); load();
-        } catch (e) { failRouteEdit(e); }
-    };
-
-    const deleteRoute = async (id, domain) => {
-        if (!await confirm(t("routes.deleteConfirm"), { confirmLabel: t("common.delete"), danger: true })) {
-            return;
-        }
-        try {
-            const result = await apiFetch(`/routes/${id}`, { method: "DELETE" });
-            if (notes[domain]) {
-                await saveNote(domain, "").catch(() => { });
-            }
-            toast.saved(result, t("routes.removed")); load();
         } catch (e) { failRouteEdit(e); }
     };
 
@@ -351,7 +341,7 @@ export default function Routes({ toast, confirm, theme, routeColumns, onRouteCol
         return t("routes.statusWithPct", { status: t(STATUS_LABEL_KEYS[status]), pct: pctText });
     };
 
-    const routeStatuses = routes.map(statusOf).filter(s => s.status !== "none" && s.status !== "unknown");
+    const routeStatuses = routes.map(statusOf).filter(s => isTracked(s.status));
     const routesMaint = routeStatuses.filter(s => s.status === "maintenance").length;
     const routesOnline = routeStatuses.filter(s => s.status === "online").length;
 

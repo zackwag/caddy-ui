@@ -4,7 +4,7 @@ import { getUpstreamChecks } from './observations.js';
 import { checkInstanceRoutes, failureReason } from './routeChecks.js';
 import { getSettings } from './settings.js';
 import { forgetInstanceHistory, getStatsForInstance, recordCheck } from './uptimeHistory.js';
-import { resultsByUpstream } from './upstreamChecks.js';
+import { UPSTREAM_CHECK_INTERVAL_MS, resultsByUpstream } from './upstreamChecks.js';
 
 // The only recorder of uptime history: one sample per target every interval,
 // whether or not anyone has the UI open, so how often browsers poll can't
@@ -12,7 +12,7 @@ import { resultsByUpstream } from './upstreamChecks.js';
 // Targets whose last sample is older than staleMs are no longer being checked.
 export const PROBES = {
     upstream: {
-        intervalMs: 30_000,
+        intervalMs: UPSTREAM_CHECK_INTERVAL_MS,
         staleMs: 5 * 60_000,
         enabled: () => true,
         check: async inst => resultsByUpstream((await getUpstreamChecks(inst.adminUrl)).checks),

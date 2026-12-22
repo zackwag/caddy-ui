@@ -12,7 +12,6 @@ import { buildRawMetrics } from '../uptimeMetrics.js';
 
 const router = Router();
 
-// GET /api/metrics/raw -- Prometheus scrape endpoint
 export async function rawMetrics(req, res) {
     let caddyText = '';
     let caddyError = null;
@@ -26,7 +25,6 @@ export async function rawMetrics(req, res) {
     res.send(buildRawMetrics({ instanceId: req.instance.id, caddyText, caddyError, uptimeInstances, staleMs }));
 }
 
-// GET /api/metrics -- parsed metrics for the UI
 export async function metricsSummary(req, res) {
     try {
         const samples = await readCaddyMetrics(req.instance.adminUrl);
@@ -37,7 +35,6 @@ export async function metricsSummary(req, res) {
     }
 }
 
-// GET /api/metrics/config
 router.get('/config', async (req, res) => {
     const content = await readCaddyfile(req.instance);
     try {
@@ -47,7 +44,6 @@ router.get('/config', async (req, res) => {
     }
 });
 
-// PUT /api/metrics/config
 router.put('/config', async (req, res) => {
     const { enabled } = req.body;
     if (typeof enabled !== 'boolean') {

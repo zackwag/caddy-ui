@@ -28,7 +28,7 @@ vi.mock('../src/caddyfileChange.js', async importOriginal => ({
     }),
     changeResultFields: () => ({}),
 }));
-vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => instances, getLocalInstances: () => instances }));
+vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => [...instances], getLocalInstances: () => [...instances] }));
 
 const dir = mkdtempSync(join(tmpdir(), 'caddy-ui-maintenance-'));
 process.env.MAINTENANCE_PATH = join(dir, 'maintenance.json');
@@ -42,6 +42,7 @@ const instance = id => ({ id, name: id, adminUrl: `http://${id}:2019`, configPat
 const alpha = instance('alpha');
 const beta = instance('beta');
 const site = (upstream) => `app.example.com {\n    reverse_proxy ${upstream}\n}\n`;
+const maintained = 'app.example.com {\n    rewrite * /public/responses/maintenance\n    reverse_proxy caddy-ui-backend:3001\n}\n';
 const savedFile = () => JSON.parse(readFileSync(process.env.MAINTENANCE_PATH, 'utf8'));
 
 async function resetState(contents) {
@@ -88,7 +89,8 @@ describe('maintenance state store', () => {
 
     it('assigns saved state to the one instance serving the maintenance page', async () => {
         await resetState({ 'app.example.com': { originalContent: 'legacy block', enabledAt: '2026-01-01T00:00:00.000Z' } });
-        await maintenance.claimUnassignedMaintenance([alpha, beta], async inst => inst.id === 'beta');
+        files.set(beta.configPath, maintained);
+        await maintenance.claimSavedMaintenance();
         expect(maintenance.getMaintenanceState('beta')['app.example.com']).toEqual({
             originalContent: 'legacy block', enabledAt: '2026-01-01T00:00:00.000Z',
         });
@@ -98,29 +100,31 @@ describe('maintenance state store', () => {
 
     it("doesn't give saved state to an instance removed while the claim read it", async () => {
         await resetState({ 'app.example.com': { originalContent: 'legacy block' } });
-        await maintenance.claimUnassignedMaintenance([alpha, beta], async inst => {
+        files.set(beta.configPath, maintained);
+        readContainerFile.mockImplementationOnce(async (_container, path) => {
             instances.splice(instances.indexOf(beta), 1);
-            return inst.id === 'beta';
+            return files.get(path);
         });
+        await maintenance.claimSavedMaintenance();
         expect(maintenance.getMaintenanceState('beta')).toEqual({});
         expect(maintenance.hasUnassignedMaintenance()).toBe(true);
     });
 
     it.each([
-        ['several instances serve it', async () => true],
-        ['no instance serves it', async () => false],
-        ['an instance cannot be read', async inst => (inst.id === 'alpha' ? null : true)],
-    ])('keeps saved state unassigned when %s', async (_, serves) => {
+        ['several instances serve it', () => { files.set(alpha.configPath, maintained); files.set(beta.configPath, maintained); }],
+        ['no instance serves it', () => {}],
+        ['an instance cannot be read', () => { files.delete(alpha.configPath); files.set(beta.configPath, maintained); }],
+    ])('keeps saved state unassigned when %s', async (_, arrange) => {
+        arrange();
         await resetState({ 'app.example.com': { originalContent: 'legacy block' } });
-        await maintenance.claimUnassignedMaintenance([alpha, beta], serves);
+        await maintenance.claimSavedMaintenance();
         expect(maintenance.hasUnassignedMaintenance()).toBe(true);
         expect(maintenance.getMaintenanceState('alpha')).toEqual({});
         expect(maintenance.getMaintenanceState('beta')).toEqual({});
     });
 
     it("retries a claim that couldn't read an instance after a later monitor round", async () => {
-        const served = `app.example.com {\n    rewrite * /public/responses/maintenance\n    reverse_proxy caddy-ui-backend:3001\n}\n`;
-        files.set(alpha.configPath, served);
+        files.set(alpha.configPath, maintained);
         await resetState({ 'app.example.com': { originalContent: site('alpha-app:3000'), enabledAt: '2026-01-01T00:00:00.000Z' } });
         files.delete(beta.configPath);
         await maintenance.claimSavedMaintenance();

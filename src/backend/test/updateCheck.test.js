@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { availableUpdate, channelOf, compareVersions, getUpdateInfo, isValidManifest, updateNotification } from '../src/updateCheck.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { availableUpdate, channelOf, compareVersions, updateNotification } from '../src/updateCheck.js';
 
 const manifest = {
     schema: 1,
@@ -72,22 +72,38 @@ describe('availableUpdate', () => {
     });
 });
 
-describe('isValidManifest', () => {
-    it('accepts schema 1 with channels', () => {
-        expect(isValidManifest(manifest)).toBe(true);
+describe('the published manifest', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+        vi.resetModules();
     });
 
-    it('rejects anything else', () => {
-        expect(isValidManifest(null)).toBe(false);
-        expect(isValidManifest({ channels: {} })).toBe(false);
-        expect(isValidManifest({ schema: 2, channels: {} })).toBe(false);
-        expect(isValidManifest({ schema: 1 })).toBe(false);
-    });
-});
+    it('supplies update info, and a later unusable one never replaces it', async () => {
+        vi.useFakeTimers();
+        vi.stubEnv('APP_VERSION', '2.14.0');
+        vi.resetModules();
+        const responses = [];
+        vi.stubGlobal('fetch', vi.fn(async () => responses.shift()));
+        const updates = await import('../src/updateCheck.js');
+        expect(updates.getUpdateInfo('2.13.0')).toBeNull();
 
-describe('getUpdateInfo', () => {
-    it('returns null before any manifest has loaded', () => {
-        expect(getUpdateInfo({ backend: '2.14.0', frontend: '2.14.0' })).toBeNull();
+        const offered = { backend: '2.15.0', frontend: '2.15.0' };
+        responses.push(Response.json(manifest));
+        updates.startUpdateCheck();
+        await vi.waitFor(() => expect(updates.getUpdateInfo('2.13.0')).toEqual(offered));
+
+        const newer = { stable: { backend: ['3.0.0'], frontend: ['3.0.0'] } };
+        for (const unusable of [
+            Response.json(null), Response.json({ channels: newer }), Response.json({ schema: 2, channels: newer }),
+            Response.json({ schema: 1 }), Response.json({ schema: 1, channels: newer }, { status: 500 }),
+        ]) {
+            responses.push(unusable);
+            await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+            expect(responses).toEqual([]);
+            expect(updates.getUpdateInfo('2.13.0')).toEqual(offered);
+        }
     });
 });
 

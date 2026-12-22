@@ -45,8 +45,6 @@ async function validOrRespond(content, req, res) {
     }
 }
 
-// GET /api/caddyfile
-// GET /api/caddyfile?download=true
 router.get('/', async (req, res) => {
     const content = await readCaddyfile(req.instance);
     // The editor sends this back as If-Match, so a save can't overwrite edits
@@ -60,14 +58,12 @@ router.get('/', async (req, res) => {
     res.type('text/plain').send(content);
 });
 
-// GET /api/caddyfile/variables
 // Names of the environment variables Caddy can substitute as {$VAR}, for the
 // editor's completions. Names only: values can hold secrets.
 router.get('/variables', async (req, res) => {
     res.json(await caddyVariableNames(req.instance));
 });
 
-// GET /api/caddyfile/history
 router.get('/history', async (req, res) => {
     let entries;
     try {
@@ -95,7 +91,6 @@ async function readVersion(req) {
     }
 }
 
-// GET /api/caddyfile/history/:filename/changes
 router.get('/history/:filename/changes', async (req, res) => {
     const version = await readVersion(req);
     // Only external observations record changes
@@ -106,7 +101,6 @@ router.get('/history/:filename/changes', async (req, res) => {
     res.json(version.external);
 });
 
-// GET /api/caddyfile/history/:filename
 router.get('/history/:filename', async (req, res) => {
     const { content } = await readVersion(req);
     // An observation of a live JSON change has no Caddyfile to serve
@@ -117,7 +111,6 @@ router.get('/history/:filename', async (req, res) => {
     res.type('text/plain').send(content);
 });
 
-// DELETE /api/caddyfile/history/:filename
 router.delete('/history/:filename', async (req, res) => {
     const { filename } = req.params;
     try {
@@ -132,7 +125,6 @@ router.delete('/history/:filename', async (req, res) => {
     res.json({ ok: true });
 });
 
-// POST /api/caddyfile/validations
 router.post('/validations', async (req, res) => {
     const content = caddyfileText(req);
     const fmt = req.query.fmt === 'true';
@@ -143,14 +135,12 @@ router.post('/validations', async (req, res) => {
     res.json({ valid: true, warnings: [], ...(fmt ? { formatted: await fmtCaddyfile(content, req.instance) } : {}) });
 });
 
-// POST /api/caddyfile/reloads
 router.post('/reloads', async (req, res) => {
     logger.info(`Caddyfile reload requested`);
     const result = await reloadCaddyfile(req.instance);
     res.json({ ok: true, message: 'Caddy reloaded from disk', ...changeResultFields(result) });
 });
 
-// PUT /api/caddyfile
 router.put('/', async (req, res) => {
     const content = caddyfileText(req);
     const restoring = req.query.action === 'restore';

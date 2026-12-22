@@ -15,81 +15,69 @@ const publicationChannels = document => Object.values(document.jobs).flatMap(job
     (job.steps || []).flatMap(step => [...(step.run || '').matchAll(/publish-versions\.sh\s+(\S+)/g)]
         .map(match => match[1])));
 
-for (const channel of ['release', 'edge', 'beta']) {
-    test(`${channel} refreshes base images while isolating layer caches by channel and image`, () => {
-        const components = [];
-        for (const [name, job] of Object.entries(workflow(channel).jobs)) {
-            for (const step of job.steps || []) {
-                if (!step.uses?.startsWith('docker/build-push-action@')) {
-                    continue;
-                }
-                components.push(name);
-                assert.equal(step.with.pull, true, `${name}: resolves current base images, including intermediate and COPY stages`);
-                assert.notEqual(String(step.with['no-cache']).toLowerCase(), 'true', `${name}: ordinary cached layers remain usable`);
-                const scope = (channel === 'release' ? 'stable' : channel) + '-' + name.replace(/^docker-/, '');
-                const imports = cacheEntries(step.with['cache-from']);
-                const exports = cacheEntries(step.with['cache-to']);
-                assert.deepEqual(imports.map(entry => [entry.type, entry.scope]), [['gha', scope]],
-                    `${name}: imports only its ${scope} cache`);
-                assert.deepEqual(exports.map(entry => [entry.type, entry.scope]), [['gha', scope]],
-                    `${name}: exports only its ${scope} cache`);
-                assert.equal(exports[0].mode, 'max', `${name}: retains cached intermediate stages`);
-            }
-        }
-        assert.deepEqual(components.sort(), ['docker-backend', 'docker-frontend']);
-    });
-}
+// Every image a channel publishes, by the inputs it gives image.yml.
+const published = document => Object.fromEntries(Object.entries(document.jobs)
+    .filter(([, job]) => job.uses === './.github/workflows/image.yml')
+    .map(([name, job]) => [name, job.with]));
+const tagValues = tags => tags.trim().split(/\r?\n/).map(tag =>
+    tag.split(',').map(field => field.trim()).find(field => field.startsWith('value='))?.slice('value='.length));
 
-test('version publication is detected through common shell command prefixes', () => {
-    for (const prefix of ['.github/scripts/', 'bash .github/scripts/', './.github/scripts/', '"$GITHUB_WORKSPACE"/.github/scripts/']) {
-        const document = { jobs: { versions: { steps: [{ run: `${prefix}publish-versions.sh beta` }] } } };
-        assert.deepEqual(publicationChannels(document), ['beta'], prefix);
-    }
+test('image builds refresh base images, isolate layer caches by channel and push only the tags they are given', () => {
+    const { on, jobs } = workflow('image');
+    const { steps, outputs } = jobs.build;
+    const [build, ...others] = steps.filter(step => step.uses?.startsWith('docker/build-push-action@')).map(step => step.with);
+    assert.deepEqual(others, []);
+    assert.equal(build.push, true);
+    assert.equal(build.pull, true, 'resolves current base images, including intermediate and COPY stages');
+    assert.notEqual(String(build['no-cache']).toLowerCase(), 'true', 'ordinary cached layers remain usable');
+    assert.deepEqual(build.platforms.split(','), ['linux/amd64', 'linux/arm64']);
+    const scope = '${{ inputs.channel }}-${{ inputs.component }}';
+    assert.deepEqual(cacheEntries(build['cache-from']).map(entry => [entry.type, entry.scope]), [['gha', scope]]);
+    assert.deepEqual(cacheEntries(build['cache-to']).map(entry => [entry.type, entry.scope, entry.mode]), [['gha', scope, 'max']]);
+    const metadata = steps.filter(step => step.uses?.startsWith('docker/metadata-action@'));
+    assert.equal(metadata.length, 1, 'one image-tag source');
+    assert.equal(metadata[0].with.images, 'zackwag/caddy-ui-${{ inputs.component }}');
+    assert.equal(metadata[0].with.tags, '${{ inputs.tags }}');
+    assert(!metadata[0].with.flavor || metadata[0].with.flavor.trim() === 'latest=false', 'no implicit latest alias');
+    assert.equal(build.tags, '${{ steps.meta.outputs.tags }}');
+    assert.equal(build['build-args'].trim(), 'APP_VERSION=${{ steps.source.outputs.version }}');
+    // The caller's ref and version reach the build, and the version it was built with goes back
+    assert.equal(steps.find(step => step.uses?.startsWith('actions/checkout@')).with.ref, '${{ inputs.ref }}');
+    assert.equal(steps.find(step => step.id === 'source').env.VERSION, '${{ inputs.version }}');
+    assert.equal(outputs.version, '${{ steps.source.outputs.version }}');
+    assert.equal(on.workflow_call.outputs.version.value, '${{ jobs.build.outputs.version }}');
 });
 
-for (const channel of ['beta', 'edge']) {
-    test(`${channel} publishes only its own image tags and version channel`, () => {
-        const document = workflow(channel);
-        for (const component of ['backend', 'frontend']) {
-            const steps = document.jobs['docker-' + component].steps;
-            const metadata = steps.filter(step => step.uses?.startsWith('docker/metadata-action@'));
-            assert.equal(metadata.length, 1, component + ' has one image-tag source');
-            assert.deepEqual(metadata[0].with.tags.trim().split(/\r?\n/).map(line => line.trim()),
-                ['type=raw,value=' + channel], component + ' cannot publish edge, beta or stable aliases belonging to another channel');
-            assert(!metadata[0].with.flavor || metadata[0].with.flavor.trim() === 'latest=false', 'no implicit latest alias');
-            const builds = steps.filter(step => step.uses?.startsWith('docker/build-push-action@'));
-            assert.equal(builds.length, 1);
-            assert.equal(builds[0].with.tags, '${{ steps.meta.outputs.tags }}');
+for (const [name, channel] of [['release', 'stable'], ['edge', 'edge'], ['beta', 'beta']]) {
+    test(`${name} publishes both images and their versions on its own channel only`, () => {
+        const document = workflow(name);
+        const images = published(document);
+        assert.deepEqual(Object.keys(images), ['docker-backend', 'docker-frontend']);
+        assert.deepEqual({ ...images['docker-backend'], component: 'frontend' }, images['docker-frontend'], 'both images build from the same source');
+        for (const [job, { component, channel: imageChannel, tags }] of Object.entries(images)) {
+            assert.equal(job, 'docker-' + component);
+            assert.equal(imageChannel, channel);
+            if (channel === 'stable') {
+                assert(!tagValues(tags).some(value => ['edge', 'beta'].includes(value)), component + ' cannot publish a prerelease alias');
+            } else {
+                assert.deepEqual(tagValues(tags), [channel], component + ' cannot publish aliases belonging to another channel');
+            }
         }
         assert.deepEqual(publicationChannels(document), [channel], 'version records follow the published image channel');
     });
 }
 
-test('release publishes no beta or edge aliases and records only the stable channel', () => {
-    const document = workflow('release');
-    for (const component of ['backend', 'frontend']) {
-        const steps = document.jobs['docker-' + component].steps;
-        const metadata = steps.filter(step => step.uses?.startsWith('docker/metadata-action@'));
-        assert.equal(metadata.length, 1, component + ' has one image-tag source');
-        for (const tag of metadata[0].with.tags.trim().split(/\r?\n/)) {
-            const value = tag.split(',').map(field => field.trim()).find(field => field.startsWith('value='))?.slice('value='.length).trim();
-            assert(!['edge', 'beta'].includes(value), component + ' cannot publish a prerelease alias');
-        }
-        const builds = steps.filter(step => step.uses?.startsWith('docker/build-push-action@'));
-        assert.equal(builds.length, 1);
-        assert.equal(builds[0].with.tags, '${{ steps.meta.outputs.tags }}');
-    }
-    assert.deepEqual(publicationChannels(document), ['stable']);
-});
-
 test('edge follows main pushes while beta remains manually selected', () => {
     assert.deepEqual(workflow('edge').on.push.branches, ['main']);
     assert(!Object.hasOwn(workflow('edge').on, 'pull_request'));
     assert.deepEqual(Object.keys(workflow('beta').on), ['workflow_dispatch']);
+    // An edge run builds what its own push changed, so a replaced run's image would never be built
+    const { concurrency } = workflow('edge');
+    assert.deepEqual([concurrency.queue, concurrency['cancel-in-progress']], ['max', false]);
 });
 
 // Exercises the record-versions CLI with explicitly selected components, not
-// GitHub's needs expressions or the workflow shell's success/empty-ARGS gates.
+// GitHub's needs expressions.
 test('beta record-versions CLI updates preserve other channels and omitted components', t => {
     const directory = mkdtempSync(join(tmpdir(), 'caddy-ui-channels-'));
     t.after(() => rmSync(directory, { recursive: true, force: true }));

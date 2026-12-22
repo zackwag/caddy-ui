@@ -39,7 +39,7 @@ export function formatUptimeMetrics(instances, staleMsByKind, now = Date.now()) 
 // Full /api/metrics/raw body: Caddy's own metrics for the requested instance
 // (when reachable), then caddy-ui's uptime series for every instance in
 // `uptimeInstances`. Uptime is served even when Caddy's metrics are off, with
-// caddy_ui_caddy_metrics_up standing in for the 503 this endpoint used to return.
+// caddy_ui_caddy_metrics_up saying so.
 export function buildRawMetrics({ instanceId, caddyText, caddyError, uptimeInstances, staleMs, now = Date.now() }) {
     let out = '';
     if (caddyError) {

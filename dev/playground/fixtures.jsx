@@ -154,9 +154,12 @@ function CaddyfileFixture() {
 function InstancesFixture() {
     const { toast, toasts } = useToast();
     const confirmation = useConfirm();
-    // The app shell owns instance status and passes it down
-    const [instanceStatus] = useInstanceStatus(true);
-    return <><Instances toast={toast} confirm={confirmation.confirm} onInstancesChange={noop} instanceStatus={instanceStatus} />
+    // The app shell owns these and passes them down
+    const [instanceStatus, , signInRequired] = useInstanceStatus(true);
+    const [instances, setInstances] = useState(null);
+    const [reload] = useState(() => () => { apiFetch('/instances').then(setInstances).catch(noop); });
+    return <><Instances toast={toast} confirm={confirmation.confirm} instances={instances} instancesError={null} onReload={reload} onInstancesChange={reload}
+        instanceStatus={instanceStatus} signInRequired={signInRequired} />
         <ConfirmDialog dialog={confirmation.dialog} resolve={confirmation.resolve} /><Toasts toasts={toasts} /></>;
 }
 

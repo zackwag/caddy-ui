@@ -74,5 +74,8 @@ export function getRouteStatus(route, { uptime, routeUptime, routeChecks, exclud
     };
 }
 
+// Whether a status says anything about the route yet.
+export const isTracked = status => status !== 'unknown' && status !== 'none';
+
 // Worst uptime first, for getRouteStatus results; one with no uptime yet sorts last.
 export const compareUptime = (a, b) => (a.pct ?? 101) - (b.pct ?? 101);

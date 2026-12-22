@@ -1,44 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { collectRouteTargets, failureReason, getListenPort, getServerScheme, isRouteUp } from '../src/routeChecks.js';
+import { collectRouteTargets, failureReason, isRouteUp } from '../src/routeChecks.js';
 import { sanitizeHostList } from '../src/settings.js';
 
 const route = (host, extra = {}) => ({ match: [{ host: [host] }], handle: [], ...extra });
-
-describe('getListenPort', () => {
-    it('reads the port from common listen forms', () => {
-        expect(getListenPort({ listen: [':443'] })).toBe(443);
-        expect(getListenPort({ listen: ['0.0.0.0:8443'] })).toBe(8443);
-        expect(getListenPort({ listen: ['tcp/:80'] })).toBe(80);
-    });
-
-    it('skips HTTP/3 udp listeners', () => {
-        expect(getListenPort({ listen: ['udp/:443', ':8443'] })).toBe(8443);
-    });
-
-    it('takes the first port of a range', () => {
-        expect(getListenPort({ listen: [':8000-8010'] })).toBe(8000);
-    });
-
-    it('returns null without listeners', () => {
-        expect(getListenPort({})).toBeNull();
-    });
-});
-
-describe('getServerScheme', () => {
-    it('uses http on port 80', () => {
-        expect(getServerScheme({}, 80)).toBe('http');
-    });
-
-    it('uses https elsewhere by default', () => {
-        expect(getServerScheme({}, 443)).toBe('https');
-        expect(getServerScheme({}, 8443)).toBe('https');
-    });
-
-    it('uses http when automatic HTTPS is disabled without TLS policies', () => {
-        expect(getServerScheme({ automatic_https: { disable: true } }, 8080)).toBe('http');
-        expect(getServerScheme({ automatic_https: { disable: true }, tls_connection_policies: [{}] }, 8443)).toBe('https');
-    });
-});
 
 describe('collectRouteTargets', () => {
     it('builds one target per host with the server port and scheme', () => {
@@ -79,6 +43,17 @@ describe('collectRouteTargets', () => {
     it('skips excluded hosts, ignoring case', () => {
         const servers = { srv0: { listen: [':443'], routes: [route('a.example.com'), route('Files.Example.com')] } };
         expect(collectRouteTargets(servers, ['files.example.com']).map(t => t.host)).toEqual(['a.example.com']);
+    });
+
+    it.each([
+        ['an address and port', { listen: ['0.0.0.0:8443'] }, 'https', 8443],
+        ['the HTTP port', { listen: ['tcp/:80'] }, 'http', 80],
+        ['its first TCP listener, past HTTP/3', { listen: ['udp/:443', ':8443'] }, 'https', 8443],
+        ['the first port of a range', { listen: [':8000-8010'] }, 'https', 8000],
+        ['HTTP without automatic HTTPS', { listen: [':8080'], automatic_https: { disable: true } }, 'http', 8080],
+        ['HTTPS with TLS policies of its own', { listen: [':8443'], automatic_https: { disable: true }, tls_connection_policies: [{}] }, 'https', 8443],
+    ])('requests a server at %s', (_, server, scheme, port) => {
+        expect(collectRouteTargets({ srv0: { ...server, routes: [route('a.example.com')] } })).toEqual([{ host: 'a.example.com', scheme, port, server: 'srv0' }]);
     });
 
     it('skips servers without a TCP listener', () => {

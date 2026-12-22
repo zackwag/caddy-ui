@@ -35,7 +35,6 @@ function requireTarget(req, res, next) {
     next();
 }
 
-// POST /api/routes
 router.post('/', requireTarget, async (req, res) => {
     const { domain, upstream, stripPrefix } = req.body;
     logger.info(`Adding route`, { domain, upstream, stripPrefix });
@@ -44,7 +43,6 @@ router.post('/', requireTarget, async (req, res) => {
     res.status(201).json({ ok: true, id, route, ...changeResultFields(result) });
 });
 
-// GET /api/routes/caddyfile/:domain -- get site block content
 router.get('/caddyfile/:domain', async (req, res) => {
     const { caddyfile, env } = await readSites(req.instance);
     const block = extractSiteBlock(caddyfile, req.params.domain, env);
@@ -60,7 +58,6 @@ router.get('/caddyfile/:domain', async (req, res) => {
     res.json({ content: block });
 });
 
-// PATCH /api/routes/caddyfile/:domain -- update a Caddyfile-managed route
 router.patch('/caddyfile/:domain', async (req, res) => {
     const { domain } = req.params;
     const { content, title } = req.body;
@@ -74,7 +71,6 @@ router.patch('/caddyfile/:domain', async (req, res) => {
     res.json({ ok: true, domain, ...changeResultFields(result) });
 });
 
-// DELETE /api/routes/caddyfile/:domain -- remove a site block from the Caddyfile
 router.delete('/caddyfile/:domain', async (req, res) => {
     const { domain } = req.params;
     const result = await changeSite(req.instance, domain, (caddyfile, env) => removeSiteBlock(caddyfile, domain, env),
@@ -83,7 +79,6 @@ router.delete('/caddyfile/:domain', async (req, res) => {
     res.json({ ok: true, domain, ...changeResultFields(result) });
 });
 
-// PATCH /api/routes/:id -- update a UI-managed route
 router.patch('/:id', requireTarget, async (req, res) => {
     const { id } = req.params;
     const { domain, upstream, stripPrefix } = req.body;
@@ -93,7 +88,6 @@ router.patch('/:id', requireTarget, async (req, res) => {
     res.json({ ok: true, id, route, ...changeResultFields(result) });
 });
 
-// DELETE /api/routes/:id
 router.delete('/:id', async (req, res) => {
     const { id } = req.params;
     logger.info(`Deleting route`, { id });

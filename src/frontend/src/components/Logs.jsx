@@ -3,23 +3,25 @@ import { localizeError } from "../utils/errorMessages.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
+import { useLoad } from "../hooks/usePoll.js";
 import ConfigCard from "./ConfigCard.jsx";
 import SearchInput from "./SearchInput.jsx";
 import Select from "./Select.jsx";
 import { apiFetch, instanceUrl } from "../utils/api.js";
 import { downloadText } from "../utils/download.js";
-import { LEVEL_CLASSES, lineLevel, readLogResponse, resolveLogSource, SOURCES } from "../utils/logSource.js";
+import { LEVEL_CLASSES, lineLevel, parseLogLink, readLogResponse, SOURCES } from "../utils/logSource.js";
 
 export default function Logs({ toast, noInstances, containerLogs }) {
     const { t } = useTranslation();
     const location = useLocation();
+    const link = parseLogLink(location.search);
     const [lines, setLines] = useState([]);
     const [loadError, setLoadError] = useState(null);
     // Manual tab selection lasts only for this navigation. A new link to /logs
     // must apply its destination even when the component is already mounted.
     const [selection, setSelection] = useState(null);
     const source = noInstances ? "app" : selection?.key === location.key
-        ? selection.source : resolveLogSource(location.search);
+        ? selection.source : link.source;
     const setSource = source => setSelection({ key: location.key, source });
     const [live, setLive] = useState(false);
     const [configOpen, setConfigOpen] = useState(false);
@@ -27,10 +29,8 @@ export default function Logs({ toast, noInstances, containerLogs }) {
     const [configError, setConfigError] = useState(null);
     const [configDirty, setConfigDirty] = useState(false);
     const [savingConfig, setSavingConfig] = useState(false);
-    // eslint-disable-next-line i18next/no-literal-string -- URL query parameter, not translatable UI text
-    const [logSearch, setLogSearch] = useState(() => new URLSearchParams(location.search).get("search") || "");
-    // eslint-disable-next-line i18next/no-literal-string -- URL query parameter, not translatable UI text
-    useEffect(() => { setLogSearch(new URLSearchParams(location.search).get("search") || ""); }, [location.search]);
+    const [logSearch, setLogSearch] = useState(link.search);
+    useEffect(() => { setLogSearch(link.search); }, [link.search]);
     const [levelFilter, setLevelFilter] = useState("all");
     const [hideOwn, setHideOwn] = useState(true);
     // eslint-disable-next-line i18next/no-literal-string -- URL query string, not translatable UI text
@@ -73,18 +73,12 @@ export default function Logs({ toast, noInstances, containerLogs }) {
     // The configuration card writes logs to a file, which would take them out
     // of the container output this instance reads.
     const showConfig = source === "caddy" && !containerLogs;
-    const needsConfig = showConfig && !logConfig;
-    useEffect(() => {
-        if (!needsConfig) {
-            return;
-        }
-        const controller = new AbortController();
-        const { signal } = controller;
+    const loadConfig = useCallback(signal => {
         setConfigError(null);
         toast.track('logs.config', apiFetch("/logs/config", { signal }), { signal })
             .then(setLogConfig, setConfigError);
-        return () => controller.abort();
-    }, [needsConfig, toast]);
+    }, [toast]);
+    useLoad(showConfig && !logConfig ? loadConfig : null);
 
     useEffect(() => {
         if (!logSearch && levelFilter === "all") {

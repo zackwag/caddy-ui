@@ -79,8 +79,6 @@ export async function fetchEnabledLanguages() {
     if (!enabled.includes('en')) {
         enabled.unshift('en');
     }
-    additionalFonts.configure(Array.isArray(languageConfig.fonts)
-        ? languageConfig.fonts.filter(locale => enabled.includes(locale)) : []);
     return enabled;
 }
 

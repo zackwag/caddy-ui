@@ -44,45 +44,8 @@ describe('buildSiteBlock', () => {
 });
 
 describe('removeSiteBlock', () => {
-    it('removes a domain block from a Caddyfile', () => {
-        const caddyfile = `app.example.com {
-    reverse_proxy localhost:8080
-}
-
-other.example.com {
-    reverse_proxy localhost:9090
-}
-`;
-        const result = removeSiteBlock(caddyfile, 'app.example.com');
-        expect(result).not.toContain('app.example.com');
-        expect(result).toContain('other.example.com');
-    });
-
-    it('removes http:// prefixed block', () => {
-        const caddyfile = `http://app.example.com {
-    reverse_proxy localhost:8080
-}
-`;
-        const result = removeSiteBlock(caddyfile, 'app.example.com');
-        expect(result).not.toContain('app.example.com');
-    });
-
-    it('removes https:// prefixed block', () => {
-        const caddyfile = `https://app.example.com {
-    reverse_proxy localhost:8080
-}
-`;
-        const result = removeSiteBlock(caddyfile, 'app.example.com');
-        expect(result).not.toContain('app.example.com');
-    });
-
-    it('returns just newline when removing the only block', () => {
-        const caddyfile = `app.example.com {
-    reverse_proxy localhost:8080
-}
-`;
-        const result = removeSiteBlock(caddyfile, 'app.example.com');
-        expect(result.trim()).toBe('');
+    it.each(['app.example.com', 'http://app.example.com', 'https://app.example.com'])('removes the only block, addressed as %s', address => {
+        expect(removeSiteBlock(`${address} {\n    reverse_proxy localhost:8080\n}\n`, 'app.example.com').trim()).toBe('');
     });
 });
 

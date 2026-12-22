@@ -9,14 +9,8 @@ const maxBytes = 25_000;
 
 const sourcePath = path.resolve(repoRoot, 'README.md');
 const outputPaths = {
-    backend: path.resolve(
-        repoRoot,
-        process.env.DOCKERHUB_BACKEND_PATH || 'src/backend/DOCKERHUB.md',
-    ),
-    frontend: path.resolve(
-        repoRoot,
-        process.env.DOCKERHUB_FRONTEND_PATH || 'src/frontend/DOCKERHUB.md',
-    ),
+    backend: path.resolve(repoRoot, 'src/backend/DOCKERHUB.md'),
+    frontend: path.resolve(repoRoot, 'src/frontend/DOCKERHUB.md'),
 };
 
 const validMarker =

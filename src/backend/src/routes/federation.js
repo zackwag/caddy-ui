@@ -2,16 +2,16 @@ import { Router } from 'express';
 import { AppError } from '../AppError.js';
 import { audited } from '../auditLog.js';
 import { FEDERATION_SESSION_MS } from '../federationSessions.js';
-import { getInstances, isRemoteInstance } from '../instances.js';
-import { centralSessionId } from '../remoteSessions.js';
+import { findInstance, isRemoteInstance } from '../instances.js';
+import { browserSessionId } from '../middleware/auth.js';
 
 // What a central caddy/ui is asking for, checked before the administrator sees it.
 function requestedAccess(federation, { client, instance }) {
     if (typeof client !== 'string' || !federation.allows(client)) {
         throw new AppError('FEDERATION_CLIENT_NOT_ALLOWED', { context: { client: typeof client === 'string' ? client.slice(0, 200) : null } });
     }
-    const target = getInstances().find(entry => entry.id === instance);
-    if (!target || target.backendUrl) {
+    const target = findInstance(instance);
+    if (!target || isRemoteInstance(target)) {
         throw new AppError('INSTANCE_SELECTION_INVALID', { context: { instanceId: instance } });
     }
     return { client, instance: { id: target.id, name: target.name } };
@@ -38,17 +38,17 @@ export function createFederationRouter(federation, remotes) {
 
     // POST /api/federation/authorize -- start signing this browser session in to a remote instance
     router.post('/authorize', (req, res) => {
-        const instance = getInstances().find(entry => entry.id === req.body?.instance);
-        if (!isRemoteInstance(instance)) {
+        const instance = findInstance(req.body?.instance);
+        if (!instance || !isRemoteInstance(instance)) {
             throw new AppError('INSTANCE_SELECTION_INVALID', { context: { instanceId: req.body?.instance } });
         }
-        res.json({ url: remotes.start({ sessionId: centralSessionId(req), instance, client: browserOrigin(req) }) });
+        res.json({ url: remotes.start({ sessionId: browserSessionId(req), instance, client: browserOrigin(req) }) });
     });
 
     // POST /api/federation/callback -- finish it with the code the remote sent the browser back with
     router.post('/callback', async (req, res) => {
         const { state, code } = req.body ?? {};
-        res.json({ instanceId: await remotes.finish({ sessionId: centralSessionId(req), state, code }) });
+        res.json({ instanceId: await remotes.finish({ sessionId: browserSessionId(req), state, code }) });
     });
 
     // GET /api/federation/request?client=&instance= -- what the approval page shows
@@ -60,10 +60,13 @@ export function createFederationRouter(federation, remotes) {
     router.post('/codes', async (req, res) => {
         const { client, instance } = requestedAccess(federation, req.body ?? {});
         const code = await audited(req, { action: 'federation.approve', instanceId: instance.id, instanceName: instance.name, details: { client } },
-            async () => federation.issueCode({ client, instanceId: instance.id, challenge: req.body.challenge }));
-        if (!code) {
-            throw new AppError('VALIDATION_FAILED', { context: { field: 'challenge' } });
-        }
+            async () => {
+                const issued = federation.issueCode({ client, instanceId: instance.id, challenge: req.body.challenge });
+                if (!issued) {
+                    throw new AppError('VALIDATION_FAILED', { context: { field: 'challenge' } });
+                }
+                return issued;
+            });
         res.json({ code });
     });
 

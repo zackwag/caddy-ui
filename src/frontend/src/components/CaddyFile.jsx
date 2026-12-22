@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCaddyfileHistory } from "../hooks/useCaddyfileHistory.js";
+import { useLoad } from "../hooks/usePoll.js";
 import { apiFetch, apiRequest, instanceUrl } from "../utils/api.js";
 import { formatTs } from "../utils/format.js";
 import CaddyfileDiff from "./CaddyfileDiff.jsx";
@@ -16,6 +17,11 @@ const CADDY_FMT_LABEL = "caddy fmt";
 const EDITOR_PANE_ID = "caddyfile-editor-pane";
 // eslint-disable-next-line i18next/no-literal-string -- HTTP header name, not translatable UI copy
 const ETAG_HEADER = "ETag";
+
+async function readCaddyfile(signal) {
+    const { body, headers } = await apiRequest("/caddyfile", { signal });
+    return { text: body, etag: headers.get(ETAG_HEADER) };
+}
 
 export default function CaddyFile({ toast, theme, confirm, editorVim, onEditorVimChange }) {
     const { t } = useTranslation();
@@ -42,26 +48,18 @@ export default function CaddyFile({ toast, theme, confirm, editorVim, onEditorVi
     const historyHeaderRef = useRef(null);
     const historyControlsRef = useRef(null);
 
-    const readCaddyfile = async (signal) => {
-        const { body, headers } = await apiRequest("/caddyfile", { signal });
-        return { text: body, etag: headers.get(ETAG_HEADER) };
-    };
-
     const showSaved = ({ text, etag }) => {
         savedETag.current = etag;
         setContent(text); setOriginal(text);
     };
 
-    useEffect(() => {
-        const controller = new AbortController();
-        const { signal } = controller;
+    // Only once: reloading would discard unsaved edits
+    useLoad(useCallback(signal => {
         toast.track('caddyfile.load', readCaddyfile(signal), { signal })
             .then(showSaved)
             .catch(() => { })
             .finally(() => setLoading(false));
-        return () => controller.abort();
-        // Reloading would discard unsaved edits
-    }, [toast]);
+    }, [toast]));
 
     const toggleHistory = () => {
         if (!historyOpen) {

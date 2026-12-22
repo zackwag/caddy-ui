@@ -16,113 +16,30 @@ on:
 permissions:
   contents: read
 
-env:
+jobs:
   # refs/pull/<n>/head lives in this repo, so fork PRs check out without
   # adding the fork as a remote
-  BUILD_REF: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || inputs.ref || github.ref }}
-
-jobs:
   docker-backend:
-    runs-on: ubuntu-latest
-    outputs:
-      version: beta-${{ steps.sha.outputs.short }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.BUILD_REF }}
-
-      - name: Resolve short SHA
-        id: sha
-        run: echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-
-      # Older tags and PR branches may still use the pre-migration layout.
-      - name: Resolve build context
-        id: context
-        run: |
-          path=./src/backend
-          if [ ! -f "$path/Dockerfile" ]; then path=./backend; fi
-          test -f "$path/Dockerfile"
-          echo "path=$path" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-qemu-action@v4
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - uses: docker/metadata-action@v6
-        id: meta
-        with:
-          images: zackwag/caddy-ui-backend
-          tags: |
-            type=raw,value=beta
-
-      - uses: docker/build-push-action@v7
-        with:
-          context: ${{ steps.context.outputs.path }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          pull: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            APP_VERSION=beta-${{ steps.sha.outputs.short }}
-          cache-from: type=gha,scope=beta-backend
-          cache-to: type=gha,scope=beta-backend,mode=max
+    uses: ./.github/workflows/image.yml
+    with:
+      component: backend
+      channel: beta
+      ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || inputs.ref || github.ref }}
+      tags: type=raw,value=beta
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
   docker-frontend:
-    runs-on: ubuntu-latest
-    outputs:
-      version: beta-${{ steps.sha.outputs.short }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.BUILD_REF }}
-
-      - name: Resolve short SHA
-        id: sha
-        run: echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-
-      # Older tags and PR branches may still use the pre-migration layout.
-      - name: Resolve build context
-        id: context
-        run: |
-          path=./src/frontend
-          if [ ! -f "$path/Dockerfile" ]; then path=./frontend; fi
-          test -f "$path/Dockerfile"
-          echo "path=$path" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-qemu-action@v4
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - uses: docker/metadata-action@v6
-        id: meta
-        with:
-          images: zackwag/caddy-ui-frontend
-          tags: |
-            type=raw,value=beta
-
-      - uses: docker/build-push-action@v7
-        with:
-          context: ${{ steps.context.outputs.path }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          pull: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            APP_VERSION=beta-${{ steps.sha.outputs.short }}
-          cache-from: type=gha,scope=beta-frontend
-          cache-to: type=gha,scope=beta-frontend,mode=max
+    uses: ./.github/workflows/image.yml
+    with:
+      component: frontend
+      channel: beta
+      ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || inputs.ref || github.ref }}
+      tags: type=raw,value=beta
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
   versions:
     runs-on: ubuntu-latest
@@ -133,18 +50,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Feeds the backend's update check (src/backend/src/updateCheck.js); only
-      # images that actually pushed are recorded
       - name: Record pushed images in versions.json
         env:
           BACKEND: ${{ needs.docker-backend.result == 'success' && needs.docker-backend.outputs.version || '' }}
           FRONTEND: ${{ needs.docker-frontend.result == 'success' && needs.docker-frontend.outputs.version || '' }}
-        run: |
-          ARGS=()
-          if [ -n "$BACKEND" ]; then ARGS+=("backend=$BACKEND"); fi
-          if [ -n "$FRONTEND" ]; then ARGS+=("frontend=$FRONTEND"); fi
-          if [ ${#ARGS[@]} -eq 0 ]; then
-            echo "No images pushed; nothing to record."
-            exit 0
-          fi
-          .github/scripts/publish-versions.sh beta "${ARGS[@]}"
+        run: .github/scripts/publish-versions.sh beta "backend=$BACKEND" "frontend=$FRONTEND"

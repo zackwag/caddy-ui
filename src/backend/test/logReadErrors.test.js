@@ -6,7 +6,7 @@ const { execInInstance, spawnInInstance } = vi.hoisted(() => ({ execInInstance: 
 vi.mock('../src/docker.js', async original => ({ ...await original(), execInInstance, spawnInInstance }));
 import logsRouter from '../src/routes/logs.js';
 import logger from '../src/logger.js';
-import { logReadError } from '../src/logReadError.js';
+import { readCaddyLog } from '../src/caddyLog.js';
 
 const instance = { id: 'test', containerName: 'caddy', logPath: '/var/log/caddy/access.log' };
 const failure = (stderr, code = 1) => Object.assign(new Error(stderr), { stderr, code });
@@ -75,10 +75,11 @@ describe('Caddy log snapshots', () => {
         expect(diagnostic.causes[1].message).toBe(detail);
     });
 
-    it('reserves unavailable sources for Docker failures', () => {
-        const local = { ...instance, containerName: '' };
-        expect(logReadError(failure('Error response from daemon: Container is not running'), local).code).toBe('LOG_READ_FAILED');
-        expect(logReadError(failure('spawn tail ENOENT'), instance).code).toBe('LOG_READ_FAILED');
+    it('reserves unavailable sources for Docker failures', async () => {
+        execInInstance.mockRejectedValueOnce(failure('Error response from daemon: Container is not running'));
+        await expect(readCaddyLog({ ...instance, containerName: '' }, 1)).rejects.toMatchObject({ code: 'LOG_READ_FAILED' });
+        execInInstance.mockRejectedValueOnce(failure('spawn tail ENOENT'));
+        await expect(readCaddyLog(instance, 1)).rejects.toMatchObject({ code: 'LOG_READ_FAILED' });
     });
 });
 

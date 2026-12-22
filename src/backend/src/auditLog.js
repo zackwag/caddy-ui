@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getInstances } from './instances.js';
+import { findInstance, getInstances } from './instances.js';
 import { createJsonStore } from './jsonFile.js';
 import logger from './logger.js';
 
@@ -28,7 +28,7 @@ async function recordAudit(actor, { action, instanceId = null, instanceName, res
         if (!AUDIT_ACTIONS.includes(action)) {
             throw new Error(`Unknown audit action: ${action}`);
         }
-        const instance = instanceId != null ? { id: instanceId, name: instanceName ?? getInstances().find(entry => entry.id === instanceId)?.name ?? null } : null;
+        const instance = instanceId != null ? { id: instanceId, name: instanceName ?? findInstance(instanceId)?.name ?? null } : null;
         const event = { id: randomUUID(), timestamp: new Date().toISOString(), action, outcome, actor, instance, resource, details };
         await store.update(state => {
             state.events.push(event);

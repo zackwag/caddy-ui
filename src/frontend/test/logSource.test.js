@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineLevel, readLogResponse, resolveLogSource } from '../src/utils/logSource.js';
+import { lineLevel, logLink, parseLogLink, readLogResponse } from '../src/utils/logSource.js';
 
 describe('log source links', () => {
     it.each([
@@ -11,7 +11,15 @@ describe('log source links', () => {
         ['?dist=unknown', 'caddy'],
         ['?dist=caddyui', 'caddy'],
     ])('selects the expected source for %s', (search, expected) => {
-        expect(resolveLogSource(search)).toBe(expected);
+        expect(parseLogLink(search).source).toBe(expected);
+    });
+
+    it('opens what it links to', () => {
+        const target = { source: 'app', search: 'a&b=c d' };
+        const [path, query] = logLink(target).split('?');
+        expect(path).toBe('/logs');
+        expect(parseLogLink(query)).toEqual(target);
+        expect(parseLogLink('').search).toBe('');
     });
 });
 

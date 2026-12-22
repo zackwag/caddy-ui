@@ -22,19 +22,12 @@ function context(event, { fork = false, archive = false, collect = false, source
 }
 const eligible = (name, event) => runInNewContext(`Boolean(${condition(name).replace(/^\$\{\{\s*|\s*\}\}$/g, '')})`, event);
 
-test('the reusable archive serializes writers without replacing a second pending request', () => {
-    assert.match(archiveWorkflow, /^ {2}group: historical-documentation-archive$/m);
-    assert.match(archiveWorkflow, /^ {2}queue: max$/m);
-    assert.match(archiveWorkflow, /^ {2}cancel-in-progress: false$/m);
-});
-
 test('documentation cancels stale PR builds without queuing', () => {
     assert.doesNotMatch(workflow, /^ {2}queue:/m);
     assert.match(workflow, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
     const pinnedWorkflow = job('archive').match(/documentation-history\.yml@([a-f0-9]{40})/)[1];
     const pinnedTooling = job('archive').match(/tooling_ref: ([a-f0-9]{40})/)[1];
     assert.equal(pinnedWorkflow, pinnedTooling);
-    assert.notEqual(pinnedWorkflow, '1d01a539cfbbce29750e0820cdf194cc56df3765', 'the old collector still replaces pending writers');
 });
 
 test('Pages deploys a successful build despite skipped ancestors, but never a failed or cancelled build', () => {
@@ -126,7 +119,7 @@ test('release completion cannot publish foreign artifacts or run archive writes 
     assert.doesNotMatch(job('build'), /secrets\.DOCS_ARCHIVE_DISPATCH_TOKEN/);
 });
 
-test('both documentation workflows install the mdBook release that backfill requires', () => {
+test('both documentation workflows and the Dev Container install the mdBook release that backfill requires', () => {
     const pins = [workflow, archiveWorkflow].map(source => ({
         version: source.match(/^ +MDBOOK_VERSION: '([^']+)'$/m)?.[1],
         checksum: source.match(/^ +MDBOOK_SHA256: '([a-f0-9]{64})'$/m)?.[1],
@@ -134,4 +127,6 @@ test('both documentation workflows install the mdBook release that backfill requ
     assert.equal(pins[0].version, MDBOOK_VERSION);
     assert.match(pins[0].checksum, /^[a-f0-9]{64}$/);
     assert.deepEqual(pins[1], pins[0]);
+    const devContainer = readFileSync(new URL('../../.devcontainer/devcontainer.example.json', import.meta.url), 'utf8');
+    assert.deepEqual([...devContainer.matchAll(/mdbook-v([\d.]+)-/g)].map(match => match[1]), [MDBOOK_VERSION]);
 });

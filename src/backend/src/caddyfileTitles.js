@@ -1,4 +1,4 @@
-import { caddyfileEntries, siteDomain } from './caddyfileBlocks.js';
+import { caddyfileChildren, caddyfileEntries, siteDomain } from './caddyfileBlocks.js';
 import logger from './logger.js';
 import { hasStoredNotes } from './routeNotes.js';
 
@@ -25,78 +25,54 @@ export function caddyfileTitlesEnabled() {
     return _enabled === true;
 }
 
-export function extractTitleComment(blockContent) {
-    const lines = blockContent.split('\n');
-    let titleLine = -1;
-
-    for (let i = 0; i < lines.length; i++) {
-        const trimmed = lines[i].trim();
-        if (trimmed === '' || trimmed.endsWith('{')) {
-            continue;
-        }
-        if (trimmed.startsWith('#')) {
-            titleLine = i;
-        }
-        break;
-    }
-
-    if (titleLine === -1) {
-        return { title: '', content: blockContent };
-    }
-
-    const title = lines[titleLine].trim().replace(/^#\s*/, '');
-    const remaining = [...lines.slice(0, titleLine), ...lines.slice(titleLine + 1)];
-    return { title, content: remaining.join('\n') };
+// A site block's title is a comment on a line of its own before the block's
+// first directive. Finds its line in the block's contents, which start on the
+// opening brace's line.
+function findTitle(inner) {
+    const match = inner.match(/^([^\n]*\n(?:[ \t\r]*\n)*)([ \t]*#([^\n]*)(?:\n|$))/);
+    return match && { title: match[3].trim(), start: match[1].length, end: match[0].length };
 }
 
-export function injectTitleComment(blockContent, title) {
+const siteBlock = source => caddyfileChildren(source).find(child => child.block)?.block;
+
+// Splits a site block into its title and the block without it.
+export function extractTitleComment(source) {
+    const block = siteBlock(source);
+    const found = block && findTitle(block.inner);
+    if (!found) {
+        return { title: '', content: source };
+    }
+    const innerStart = block.start + 1;
+    return { title: found.title, content: source.slice(0, innerStart + found.start) + source.slice(innerStart + found.end) };
+}
+
+export function injectTitleComment(source, title) {
     if (!title || !title.trim()) {
-        return blockContent;
+        return source;
     }
-
-    const lines = blockContent.split('\n');
-    let insertAt = -1;
-
-    for (let i = 0; i < lines.length; i++) {
-        if (lines[i].trim().endsWith('{')) {
-            insertAt = i + 1;
-            break;
-        }
+    let block;
+    try {
+        block = siteBlock(source);
+    } catch {
+        return source; // Caddy reports what's wrong with it when the edit is saved
     }
-
-    if (insertAt === -1) {
-        return blockContent;
+    const insertAt = block ? source.indexOf('\n', block.start) + 1 : 0;
+    if (!insertAt || insertAt > block.close) {
+        return source;
     }
-
-    const indent = lines[insertAt]?.match(/^(\s*)/)?.[1] || '    ';
-    lines.splice(insertAt, 0, `${indent}# ${title.trim()}`);
-    return lines.join('\n');
+    const indent = source.slice(insertAt).match(/^[ \t]*/)[0] || '    ';
+    return `${source.slice(0, insertAt)}${indent}# ${title.trim()}\n${source.slice(insertAt)}`;
 }
 
 // Each site's title, by domain. `env` resolves {$VAR} site addresses.
 export function parseCaddyfileTitles(caddyfileContent, env) {
     const titles = {};
-
     for (const entry of caddyfileEntries(caddyfileContent)) {
         const domain = siteDomain(entry, env);
-        if (domain === null) {
-            continue;
-        }
-        // The title is the first comment before the block's first directive.
-        // Skip the remainder of the opening `{` line.
-        for (const line of entry.block.inner.split('\n').slice(1)) {
-            const trimmed = line.trim();
-            if (trimmed.startsWith('#')) {
-                if (!titles[domain]) {
-                    titles[domain] = trimmed.replace(/^#\s*/, '');
-                }
-                break;
-            }
-            if (trimmed !== '') {
-                break;
-            }
+        const title = domain !== null && findTitle(entry.block.inner)?.title;
+        if (title) {
+            titles[domain] ??= title;
         }
     }
-
     return titles;
 }

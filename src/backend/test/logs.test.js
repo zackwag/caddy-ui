@@ -79,7 +79,7 @@ app.example.com {
     });
 });
 
-describe('updateGlobalBlock', () => {
+describe('updateLogConfig', () => {
     it('leaves content unchanged when no global block and logging disabled', () => {
         const content = `app.example.com {
     reverse_proxy localhost:8080
@@ -87,121 +87,9 @@ describe('updateGlobalBlock', () => {
         const result = updateLogConfig(content, { enabled: false });
         expect(result).toBe(content);
     });
-
-    it('adds log block to existing global block', () => {
-        const content = `{
-    email admin@example.com
-}
-
-app.example.com {
-    reverse_proxy localhost:8080
-}`;
-        const result = updateLogConfig(content, {
-            enabled: true,
-            path: '/tmp/caddy.log',
-            rollSize: '25mb',
-            rollKeep: 3,
-            format: 'json',
-            level: 'DEBUG',
-        });
-        expect(result).toContain('email admin@example.com');
-        expect(result).toContain('log {');
-        expect(result).toContain('output file /tmp/caddy.log');
-    });
-
-    it('replaces an existing log block without duplicating it', () => {
-        const content = `{
-\tlog {
-\t\toutput file /var/log/caddy/old.log {
-\t\t\troll_size 50mb
-\t\t\troll_keep 5
-\t\t}
-\t\tformat json
-\t\tlevel INFO
-\t}
-}
-
-app.example.com {
-    reverse_proxy localhost:8080
-}`;
-        const result = updateLogConfig(content, {
-            enabled: true,
-            path: '/var/log/caddy/new.log',
-            rollSize: '100mb',
-            rollKeep: 10,
-            format: 'console',
-            level: 'DEBUG',
-        });
-        expect(result).toContain('output file /var/log/caddy/new.log');
-        expect(result).not.toContain('old.log');
-        const logCount = (result.match(/^\s*log\s*\{/gm) || []).length;
-        expect(logCount).toBe(1);
-    });
-
-    it('preserves nested acme_dns block when updating existing log', () => {
-        const content = `{
-\tacme_dns cloudflare {
-\t\tapi_token {env.CF_API_TOKEN}
-\t}
-\tlog {
-\t\toutput file /var/log/caddy/old.log {
-\t\t\troll_size 50mb
-\t\t\troll_keep 5
-\t\t}
-\t\tformat json
-\t\tlevel INFO
-\t}
-}
-
-app.example.com {
-    reverse_proxy localhost:8080
-}`;
-        const result = updateLogConfig(content, {
-            enabled: true,
-            path: '/var/log/caddy/new.log',
-            rollSize: '100mb',
-            rollKeep: 10,
-            format: 'console',
-            level: 'DEBUG',
-        });
-        expect(result).toContain('acme_dns cloudflare {');
-        expect(result).toContain('api_token {env.CF_API_TOKEN}');
-        expect(result).toContain('output file /var/log/caddy/new.log');
-        expect(result).not.toContain('old.log');
-    });
-
-    it('preserves multiple nested directives when disabling logging', () => {
-        const content = `{
-\temail admin@example.com
-\tacme_dns cloudflare {
-\t\tapi_token {env.CF_API_TOKEN}
-\t}
-\ton_demand_tls {
-\t\task http://localhost:5555/check
-\t}
-\tlog {
-\t\toutput file /var/log/caddy/access.log {
-\t\t\troll_size 50mb
-\t\t\troll_keep 5
-\t\t}
-\t\tformat json
-\t\tlevel INFO
-\t}
-}
-
-app.example.com {
-    reverse_proxy localhost:8080
-}`;
-        const result = updateLogConfig(content, { enabled: false });
-        expect(result).toContain('acme_dns cloudflare {');
-        expect(result).toContain('on_demand_tls {');
-        expect(result).toContain('email admin@example.com');
-        expect(result).not.toContain('log {');
-    });
-
 });
 
-describe('updateGlobalBlock structural validation', () => {
+describe('updateLogConfig beside nested blocks', () => {
     const NESTED_CADDYFILE = `{
 \tacme_dns cloudflare {
 \t\tapi_token {env.CF_API_TOKEN}

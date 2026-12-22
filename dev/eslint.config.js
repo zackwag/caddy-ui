@@ -23,10 +23,6 @@ export default [
         },
     },
     {
-        files: ['playground/Workbench.jsx'],
-        languageOptions: { globals: { __PREVIEW_SOURCE_HASH__: 'readonly' } },
-    },
-    {
         files: ['playground/check-browser.mjs'],
         languageOptions: { globals: componentConfig.languageOptions.globals },
     },

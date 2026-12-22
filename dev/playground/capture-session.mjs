@@ -7,8 +7,9 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { checkDocker, Harness, IMAGE, isolatedBackendEnvironment, until as poll } from '../dev-caddy/harness.mjs';
-import { spawnBackend, stopProcess } from '../integration/stack.mjs';
+import { checkDocker, IMAGE, isolatedBackendEnvironment, until as poll } from '../dev-caddy/harness.mjs';
+import { FixtureScope } from '../integration/lifecycle.mjs';
+import { acquireHarness, spawnBackend, stopProcess } from '../integration/stack.mjs';
 import { CAPTURE_VERSION, normalizeCapture, validateCapture } from './capture-format.js';
 
 const exec = promisify(execFile);
@@ -82,68 +83,60 @@ export async function runCapture({ name, output, backendEntry = resolve(root, 's
         throw new Error('Capture requires a Unix socket. Run it in Linux CI, WSL, or a Dev Container; replay works without Docker.');
     }
     const DOCKER_SOCKET = await dockerSocket();
-    const directory = await mkdtemp(resolve(tmpdir(), `caddy-ui-${name}-`));
-    const harness = new Harness(randomBytes(8).toString('hex'));
-    const backends = [];
-    const startup = new AbortController();
-    const { signal } = startup;
-    const interrupt = () => startup.abort(new Error('Capture interrupted.'));
+    const interruption = new AbortController();
+    const interrupt = () => interruption.abort(new Error('Capture interrupted.'));
     process.once('SIGINT', interrupt);
     process.once('SIGTERM', interrupt);
-
+    const scope = new FixtureScope(interruption.signal);
+    const { signal } = scope;
     const until = (read, done, message) => poll(read, done, { signal, intervalMs: 250, message });
 
-    const session = {
-        harness, directory, signal, until,
-        // A backend's environment, listening on a socket in its own state directory.
-        environment: (instance, overrides = {}, stateDirectory = directory) => isolatedBackendEnvironment(stateDirectory, instance, {
-            PORT: resolve(stateDirectory, 'backend.sock'), DOCKER_SOCKET, CADDY_SERVER_NAME: 'srv0', ...overrides,
-        }),
-        // Starts and enrolls a backend; resolves to its API once it answers.
-        async startBackend(env) {
-            await mkdir(resolve(env.AUTH_PATH, '..'), { recursive: true });
-            const { backend, output: log } = spawnBackend({ env, backendEntry });
-            backends.push(backend);
-            backend.on('error', error => startup.abort(error));
-            backend.once('close', (code, reason) => startup.abort(new Error(`Capture backend exited (${code ?? reason}).\n${log()}`)));
-            onBackend(backend.pid);
-            const client = apiClient(env.PORT, signal);
-            await until(() => client.api('/version').catch(() => null), version => version?.response.body.version === env.APP_VERSION,
-                'Capture backend did not become ready.').catch(cause => { throw new Error(`${cause.message}\n${log()}`, { cause }); });
-            await client.successful('/auth/setup', 'POST', { username: 'capture-administrator', password: randomBytes(24).toString('base64url') });
-            return client;
-        },
-    };
-
-    let result;
-    let failure;
-    try {
+    async function runSession() {
+        const harness = await acquireHarness(scope);
         onNamespace(harness.project);
-        assert.deepEqual(await harness.names(), []);
-        assert.deepEqual(await harness.names('volume'), []);
+        const directory = await scope.acquire(() => mkdtemp(resolve(tmpdir(), `caddy-ui-${name}-`)),
+            directory => rm(directory, { recursive: true, force: true }));
+        const session = {
+            harness, directory, signal, until,
+            // A backend's environment, listening on a socket in its own state directory.
+            environment: (instance, overrides = {}, stateDirectory = directory) => isolatedBackendEnvironment(stateDirectory, instance, {
+                PORT: resolve(stateDirectory, 'backend.sock'), DOCKER_SOCKET, CADDY_SERVER_NAME: 'srv0', ...overrides,
+            }),
+            // Starts and enrolls a backend; resolves to its API once it answers.
+            async startBackend(env) {
+                await mkdir(resolve(env.AUTH_PATH, '..'), { recursive: true });
+                const { backend, output: log } = await scope.acquire(() => spawnBackend({ env, backendEntry }), ({ backend }) => stopProcess(backend));
+                backend.on('error', error => interruption.abort(error));
+                backend.once('close', (code, reason) => interruption.abort(new Error(`Capture backend exited (${code ?? reason}).\n${log()}`)));
+                onBackend(backend.pid);
+                const client = apiClient(env.PORT, signal);
+                await until(() => client.api('/version').catch(() => null), version => version?.response.body.version === env.APP_VERSION,
+                    'Capture backend did not become ready.').catch(cause => { throw new Error(`${cause.message}\n${log()}`, { cause }); });
+                await client.successful('/auth/setup', 'POST', { username: 'capture-administrator', password: randomBytes(24).toString('base64url') });
+                return client;
+            },
+        };
         const commit = (await exec('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
-        const { scenarios, replacements, source = {}, ...rest } = await record(session, commit);
-        result = validateCapture({
+        // Run by the scope, so cleanup waits for a recording that's still creating containers
+        const { scenarios, replacements, source = {}, ...rest } = await scope.run(() => record(session, commit));
+        return validateCapture({
             formatVersion: CAPTURE_VERSION,
             source: { commit, caddyImage: IMAGE, ...source },
             ...rest,
             normalization: ['Request IDs', 'ISO timestamps', 'Private capture addresses and paths; measurements remain as observed'],
             scenarios: normalizeCapture(scenarios, [...replacements, [directory, '/capture-state']]),
         });
-    } catch (error) { failure = error; }
-
-    const cleanups = [...backends.map(backend => () => stopProcess(backend)),
-        () => harness.removeAll({ confirmed: true, purge: true }),
-        () => rm(directory, { recursive: true, force: true })];
-    const cleanupErrors = [];
-    for (const cleanup of cleanups) {
-        try { await cleanup(); } catch (error) { cleanupErrors.push(error); }
     }
+
+    const [recorded] = await Promise.allSettled([runSession()]);
+    const [closed] = await Promise.allSettled([scope.close()]);
     process.removeListener('SIGINT', interrupt);
     process.removeListener('SIGTERM', interrupt);
-    if (failure || cleanupErrors.length) {
-        throw new AggregateError([failure, ...cleanupErrors].filter(Boolean), 'Capture failed; no artifact was written.', { cause: failure });
+    const failures = [recorded, closed].filter(({ status }) => status === 'rejected').map(({ reason }) => reason);
+    if (failures.length) {
+        throw new AggregateError(failures, 'Capture failed; no artifact was written.', { cause: failures[0] });
     }
+    const result = recorded.value;
     await mkdir(resolve(output, '..'), { recursive: true });
     const temporaryOutput = `${output}.${randomBytes(4).toString('hex')}.tmp`;
     try {
@@ -159,7 +152,8 @@ export function hideInstance({ instance, httpUrl }, host) {
         [encodeURIComponent(instance.adminUrl), encodeURIComponent(`http://${host}:2019`)],
         [instance.adminUrl, `http://${host}:2019`],
         [new URL(instance.adminUrl).host, `${host}:2019`],
-        ...(httpUrl ? [[httpUrl, `http://${host}:80`], [new URL(httpUrl).host, `${host}:80`]] : []),
+        [httpUrl, `http://${host}:80`],
+        [new URL(httpUrl).host, `${host}:80`],
         [instance.containerName, host.replace(/^caddy-/, 'caddy-ui-dev-')],
     ];
 }

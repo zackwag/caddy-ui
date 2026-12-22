@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { authClient, authFixture } from './fixtures/auth.mjs';
 import { createAuthStore } from '../src/authStore.js';
 
-vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), getInstances: () => [{ id: 'alpha', name: 'Main', adminUrl: 'http://caddy:2019',
-    configPath: '/etc/caddy/Caddyfile', logPath: '/var/log/caddy/access.log', dataPath: '/data/caddy', containerName: 'caddy', serverName: 'srv0' }] }));
+const instances = vi.hoisted(() => [{ id: 'alpha', name: 'Main', adminUrl: 'http://caddy:2019',
+    configPath: '/etc/caddy/Caddyfile', logPath: '/var/log/caddy/access.log', dataPath: '/data/caddy', containerName: 'caddy', serverName: 'srv0' }]);
+vi.mock('../src/instances.js', async importOriginal => ({ ...await importOriginal(), findInstance: id => instances.find(instance => instance.id === id), getInstances: () => instances }));
 const fixtures = [];
 const secret = () => randomBytes(24).toString('base64url');
 const tokenInput = { name: 'Automation', scopes: ['status:read'], instanceIds: ['alpha'], expiresInDays: 30 };

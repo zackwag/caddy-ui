@@ -69,7 +69,6 @@ responses. To generate the same screenshots locally, run from the repository roo
 ```sh
 npm ci --prefix src/frontend
 npm ci --prefix dev
-npm run build --prefix src/frontend
 npm exec --prefix dev -- playwright install chromium
 npm run docs:screenshots
 ```
