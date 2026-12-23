@@ -71,6 +71,7 @@
         "edge-85001ee"
       ],
       "frontend": [
+        "edge-c2dd218",
         "edge-3831d07",
         "edge-a5f6a1f",
         "edge-51e8d34",
@@ -89,8 +90,7 @@
         "edge-15617bd",
         "edge-ea3833c",
         "edge-85001ee",
-        "edge-435751c",
-        "edge-8e1a19a"
+        "edge-435751c"
       ]
     },
     "beta": {
