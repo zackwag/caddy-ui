@@ -24,13 +24,13 @@
     "devDependencies": {
         "@codemirror/view": "^6.44.3",
         "@vitejs/plugin-react": "^6.3.1",
-        "i18next": "^27.2.12",
-        "playwright": "1.66.0",
+        "i18next": "^27.2.15",
+        "playwright": "1.66.1",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
-        "react-i18next": "^18.0.3",
-        "react-router-dom": "^7.18.7",
-        "vite": "^8.4.2",
+        "react-i18next": "^18.0.4",
+        "react-router-dom": "^7.18.8",
+        "vite": "^8.4.4",
         "vitest": "^5.1.2",
         "yaml": "2.9.1"
     }
