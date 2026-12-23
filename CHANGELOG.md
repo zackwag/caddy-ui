@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.12.3](https://github.com/zackwag/caddy-ui/compare/v3.12.2...v3.12.3) (2026-12-23)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump @simplewebauthn/server from 14.2.0 to 14.2.1 in /src/backend in the production group ([#674](https://github.com/zackwag/caddy-ui/issues/674)) ([a8b1502](https://github.com/zackwag/caddy-ui/commit/a8b150219c430c77fdc454e9335d685bc3c1da34))
+* **deps:** bump the production group in /src/frontend with 3 updates ([#675](https://github.com/zackwag/caddy-ui/issues/675)) ([c2dd218](https://github.com/zackwag/caddy-ui/commit/c2dd21841611bed74003a29edeaa4a4fb45fc02b))
+
 ## [3.12.2](https://github.com/zackwag/caddy-ui/compare/v3.12.1...v3.12.2) (2026-12-22)
 
 
