@@ -95,6 +95,7 @@
     },
     "beta": {
       "backend": [
+        "beta-12f63ac",
         "beta-d7d9a47",
         "beta-614a601",
         "beta-bdc6f52",
@@ -112,6 +113,7 @@
         "beta-72d0051"
       ],
       "frontend": [
+        "beta-12f63ac",
         "beta-d7d9a47",
         "beta-614a601",
         "beta-bdc6f52",
