@@ -24,6 +24,11 @@ export function createAuthRouter(getService = getAuthentication) {
         await service.totp.completeLogin(req, res, req.body);
         res.json({ ok: true });
     }));
+    router.post('/oidc/authorize', operation(async (req, res, service) => res.json({ url: await service.oidc.start(req, res) })));
+    router.post('/oidc/callback', operation(async (req, res, service) => {
+        await service.oidc.finish(req, res, req.body?.query);
+        res.json({ ok: true });
+    }));
     router.post('/totp/setup', operation(async (req, res, service) => res.json(await service.totp.setup(req, res, req.body))));
     router.post('/totp/confirm', operation(async (req, res, service) => {
         await service.totp.confirm(req, res, req.body);

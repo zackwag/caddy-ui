@@ -6,6 +6,7 @@ import { API_TOKEN_SCOPES, MAX_API_TOKENS, validApiTokenInput } from './apiToken
 import { servesOnlyHttps } from './externalUrls.js';
 import { findInstance } from './instances.js';
 import logger from './logger.js';
+import { createOidcService, parseOidcConfig } from './oidc.js';
 import { createPasskeyService } from './passkeys.js';
 import { PasskeyValidationError } from './passkeyPolicy.js';
 import { recordAuthentication } from './authEvents.js';
@@ -21,10 +22,11 @@ function sameSecret(actual, expected) {
     return timingSafeEqual(hash(actual), hash(expected));
 }
 
-// `env` supplies legacy credentials. `externalUrls` (CADDY_UI_EXTERNAL_URL,
+// `env` supplies legacy credentials and the OIDC provider. `externalUrls` (CADDY_UI_EXTERNAL_URL,
 // parsed) and `publicMetrics` (CADDY_UI_PUBLIC_METRICS) come from the caller,
 // which reads them once for the whole app.
 export async function createAuthService({ store = createAuthStore(), env = process.env, sessions, now = Date.now, externalUrls = [], publicMetrics = false } = {}) {
+    const oidcConfig = parseOidcConfig(env, externalUrls);
     await store.loadAuth();
     let legacy = null;
     if (!store.isInitialized()) {
@@ -74,9 +76,11 @@ export async function createAuthService({ store = createAuthStore(), env = proce
     }
     const passkeys = createPasskeyService({ store, sessions, externalUrls, serialize, persist, requireManagement, authorizeChange, now });
     const totp = createTotpService({ store, sessions, serialize, persist, requireManagement, authorizeChange, now });
+    const oidc = createOidcService({ config: oidcConfig, store, sessions, externalUrls, serialize });
 
     return {
         sessions,
+        oidc,
         passkeys,
         totp,
         getActor(req) {
@@ -87,10 +91,12 @@ export async function createAuthService({ store = createAuthStore(), env = proce
             if (req.apiToken) {
                 return { type: 'api-token', id: req.apiToken.id, name: req.apiToken.name };
             }
-            if (sessions.readSession(req)?.permission !== 'management') {
+            const session = sessions.readSession(req);
+            if (session?.permission !== 'management') {
                 return null;
             }
-            return { type: 'user', id: store.getAccountId(), name: store.getUsername() };
+            // Set for an OIDC sign-in, which isn't the local administrator
+            return session.actor ?? { type: 'user', id: store.getAccountId(), name: store.getUsername() };
         },
         resolveActor(actor) {
             if (actor?.type === 'user' && actor.id === store.getAccountId()) {
@@ -166,6 +172,7 @@ export async function createAuthService({ store = createAuthStore(), env = proce
                 totpPending: totp.loginPending(req),
                 publicMetrics,
                 ...passkeys.state(),
+                ...oidc.state(),
             };
         },
         requireManagement,

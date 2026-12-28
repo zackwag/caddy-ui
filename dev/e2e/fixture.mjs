@@ -110,7 +110,7 @@ export async function useBrowserFixture(t, options) {
 }
 
 // Real backend and frontend, with an empty instance registry: auth needs no Docker.
-export async function useAuthBrowserFixture(t, { legacy = false, https = false, configurePasskeys = true, httpsHostname = 'localhost', frontendVersion } = {}) {
+export async function useAuthBrowserFixture(t, { legacy = false, https = false, configurePasskeys = true, httpsHostname = 'localhost', frontendVersion, environment = {} } = {}) {
     await prepareFrontend();
     const root = resolve(import.meta.dirname, '../..');
     const secret = () => randomBytes(24).toString('base64url');
@@ -141,6 +141,7 @@ export async function useAuthBrowserFixture(t, { legacy = false, https = false, 
     const env = isolatedBackendEnvironment(directory, {}, {
         ...(configurePasskeys ? { CADDY_UI_EXTERNAL_URL: origin } : {}),
         ...(legacy ? { CADDY_UI_USER: previous.username, CADDY_UI_PASSWORD: previous.password, JWT_SECRET: secret() } : {}),
+        ...environment,
     });
     await mkdir(join(directory, 'backend'));
     await writeFile(env.INSTANCES_PATH, '[]');

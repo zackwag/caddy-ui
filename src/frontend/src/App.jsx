@@ -7,6 +7,7 @@ import Dashboard from "./components/Dashboard.jsx";
 import FederationApproval from "./components/FederationApproval.jsx";
 import RemoteSignIn, { FederationCallback } from "./components/RemoteSignIn.jsx";
 import Login from "./components/Login.jsx";
+import OidcCallback from "./components/OidcCallback.jsx";
 import LoginCard, { LoginLogo } from "./components/LoginCard.jsx";
 import SecuritySettings from './components/SecuritySettings.jsx';
 import Logs from "./components/Logs.jsx";
@@ -279,7 +280,9 @@ export default function App() {
                     <p className="login-error" role="alert">{t('login.serverUnreachable')}</p>
                     <button className="btn btn-primary btn--full" onClick={refreshAuth}>{t('login.retry')}</button>
                 </LoginCard>
-            ) : !authState ? null : !authed ? (
+            ) : !authState ? null : location.pathname === "/oidc/callback" ? (
+                <OidcCallback onLogin={refreshAuth} />
+            ) : !authed ? (
                 <Login authState={authState} onLogin={refreshAuth} sessionExpired={sessionExpired} />
             ) : location.pathname === "/federation/authorize" ? (
                 <FederationApproval />

@@ -11,6 +11,8 @@ export const ERROR_MESSAGES = Object.freeze({
     REAUTH_INVALID: 'errors.reauthInvalid',
     CURRENT_PASSWORD_INVALID: 'errors.currentPasswordInvalid',
     PASSKEY_UNAVAILABLE: 'errors.passkeyUnavailable',
+    OIDC_FAILED: 'errors.oidcFailed',
+    OIDC_NOT_ALLOWED: 'errors.oidcNotAllowed',
     PASSKEY_IP_UNAVAILABLE: 'errors.passkeyIpUnavailable',
     PASSKEY_INVALID: 'errors.passkeyInvalid',
     PASSKEY_LIMIT: 'errors.passkeyLimit',
