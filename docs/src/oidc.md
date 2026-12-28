@@ -53,7 +53,7 @@ The issuer must use HTTPS with a certificate the backend trusts. If it comes fro
 ## Sessions and security
 
 - Single sign-on creates the same kind of session as a password, for up to 24 hours while the provider keeps confirming it. If the provider's own session ends sooner, as Keycloak's does, so does this one.
-- caddy/ui's authenticator codes don't apply to single sign-on. Require a second factor at the provider.
+- Single sign-on doesn't ask for caddy/ui's authenticator code, even if you've turned it on. Whether a second factor is needed is up to your provider; we suggest turning one on there.
 - Signing out of caddy/ui doesn't sign you out of the provider.
 - History and the activity log name the person who signed in, not the local administrator.
 - Changing the local password, passkeys or authenticator still needs the local credentials.
