@@ -21,12 +21,12 @@ test('an allowed user signs in through the provider and returns to the page they
     const provider = await serveLoopback(scope, (req, res) => {
         const now = Math.floor(Date.now() / 1000);
         const answers = {
-            '/.well-known/openid-configuration': () => ({ issuer, authorization_endpoint: issuer + '/authorize', token_endpoint: issuer + '/token', userinfo_endpoint: issuer + '/userinfo', jwks_uri: issuer + '/jwks' }),
-            '/token': () => ({ access_token: 'access', token_type: 'Bearer', id_token: `${encode({ alg: 'RS256' })}.${encode({ iss: issuer, aud: 'caddy', sub: user, iat: now, exp: now + 60, nonce })}.${encode('signature')}` }),
-            '/userinfo': () => ({ sub: user, preferred_username: user }),
+            '/.well-known/openid-configuration': { issuer, authorization_endpoint: issuer + '/authorize', token_endpoint: issuer + '/token', userinfo_endpoint: issuer + '/userinfo', jwks_uri: issuer + '/jwks' },
+            '/token': { access_token: 'access', token_type: 'Bearer', id_token: `${encode({ alg: 'RS256' })}.${encode({ iss: issuer, aud: 'caddy', sub: user, iat: now, exp: now + 60, nonce })}.${encode('signature')}` },
+            '/userinfo': { sub: user, preferred_username: user },
         };
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(answers[req.url]()));
+        res.end(JSON.stringify(answers[req.url]));
     }, tls);
     issuer = `https://localhost:${provider.address().port}`;
 
