@@ -76,7 +76,7 @@ export async function createAuthService({ store = createAuthStore(), env = proce
     }
     const passkeys = createPasskeyService({ store, sessions, externalUrls, serialize, persist, requireManagement, authorizeChange, now });
     const totp = createTotpService({ store, sessions, serialize, persist, requireManagement, authorizeChange, now });
-    const oidc = createOidcService({ config: oidcConfig, store, sessions, externalUrls, serialize });
+    const oidc = createOidcService({ config: oidcConfig, store, sessions, externalUrls, serialize, now });
 
     return {
         sessions,

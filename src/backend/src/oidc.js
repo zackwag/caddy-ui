@@ -2,11 +2,22 @@ import { createHash } from 'node:crypto';
 import * as client from 'openid-client';
 import { AppError } from './AppError.js';
 import { recordAuthentication } from './authEvents.js';
+import logger from './logger.js';
 
 const REQUIRED = ['CADDY_UI_OIDC_ISSUER', 'CADDY_UI_OIDC_CLIENT_ID', 'CADDY_UI_OIDC_CLIENT_SECRET'];
 const ALLOWED = ['CADDY_UI_OIDC_ALLOWED_USERS', 'CADDY_UI_OIDC_ALLOWED_GROUPS'];
 const CALLBACK_PATH = '/oidc/callback';
 const TIMEOUT_SECONDS = 10;
+const RECHECK_MS = 5 * 60 * 1000;
+// How long a session outlives the last answer from a provider that can't be asked.
+const GRACE_MS = 15 * 60 * 1000;
+// Without a refresh token nobody can be rechecked, so they sign in again instead.
+const UNCHECKED_SESSION_MS = 60 * 60 * 1000;
+const EXTRA_SCOPES = 'CADDY_UI_OIDC_EXTRA_SCOPES';
+
+// The provider's own refusal, as opposed to it being unreachable or failing.
+const isRefusal = error => error instanceof client.WWWAuthenticateChallengeError
+    || (error instanceof client.ResponseBodyError && error.error === 'invalid_grant');
 
 // null when OIDC isn't configured; an incomplete configuration throws, which stops startup.
 export function parseOidcConfig(env, externalUrls) {
@@ -30,14 +41,18 @@ export function parseOidcConfig(env, externalUrls) {
     if (issuer?.protocol !== 'https:') {
         throw new Error('CADDY_UI_OIDC_ISSUER must be an https URL');
     }
-    return { issuer, clientId: values.CADDY_UI_OIDC_CLIENT_ID, clientSecret: values.CADDY_UI_OIDC_CLIENT_SECRET, allowedUsers, allowedGroups };
+    return { issuer, clientId: values.CADDY_UI_OIDC_CLIENT_ID, clientSecret: values.CADDY_UI_OIDC_CLIENT_SECRET, allowedUsers, allowedGroups,
+        extraScopes: (env[EXTRA_SCOPES] || '').split(/[\s,]+/).filter(Boolean) };
 }
 
 // The provider only decides who may sign in: a successful callback creates the
 // same management session as a password. The pending sign-in is attached to the
 // pre-login session, so only the browser that started it can finish it.
-export function createOidcService({ config, store, sessions, externalUrls, serialize }) {
+export function createOidcService({ config, store, sessions, externalUrls, serialize, now = Date.now }) {
     let discovered;
+    // What rechecking each signed-in session takes, by session id. Process-local, like the sessions.
+    const grants = new Map();
+    sessions.onSessionEnded(id => grants.delete(id));
 
     // Discovered on first use, so a provider that is down can't stop startup.
     function provider() {
@@ -69,14 +84,59 @@ export function createOidcService({ config, store, sessions, externalUrls, seria
         const tokens = await client.authorizationCodeGrant(settings, url, {
             pkceCodeVerifier: pending.verifier, expectedState: pending.state, expectedNonce: pending.nonce, idTokenExpected: true,
         });
-        const claims = tokens.claims();
-        // Some providers, such as Authelia, leave names and groups out of the ID token.
-        const info = settings.serverMetadata().userinfo_endpoint
-            ? await client.fetchUserInfo(settings, tokens.access_token, claims.sub) : {};
-        return { ...claims, ...info };
+        return { claims: await readClaims(settings, tokens, tokens.claims().sub), refreshToken: tokens.refresh_token };
     }
 
+    // Some providers, such as Authelia, leave names and groups out of the ID token.
+    async function readClaims(settings, tokens, subject) {
+        const info = settings.serverMetadata().userinfo_endpoint
+            ? await client.fetchUserInfo(settings, tokens.access_token, subject) : {};
+        return { ...tokens.claims(), ...info };
+    }
+
+    async function recheck(grant) {
+        const { session } = grant;
+        // Replaced or signed out while the provider answered: nothing left to end.
+        const end = reason => {
+            if (grants.get(session.id) === grant) {
+                logger.info('Single sign-on session ended', { reason, user: session.actor.name });
+                sessions.endSession(session.id);
+            }
+        };
+        if (session.expires <= now()) {
+            return end('expired');
+        }
+        try {
+            const settings = await provider();
+            const tokens = await client.refreshTokenGrant(settings, grant.refreshToken);
+            // Kept before anything else can fail: the provider may have retired the old one.
+            grant.refreshToken = tokens.refresh_token ?? grant.refreshToken;
+            const claims = await readClaims(settings, tokens, grant.subject);
+            if (claims.sub !== grant.subject || !isAllowed(claims)) {
+                return end('no longer allowed');
+            }
+            grant.confirmedAt = now();
+        } catch (error) {
+            if (isRefusal(error)) {
+                return end('refused by the provider');
+            }
+            logger.warn('Could not recheck a single sign-on session', { user: session.actor.name, error: error.message });
+            if (now() - grant.confirmedAt >= GRACE_MS) {
+                end('provider unavailable');
+            }
+        }
+    }
+
+    // Ends the sessions of people who lost access at the provider since they signed in.
+    const recheckSessions = () => Promise.all([...grants.values()].map(recheck));
+
     return {
+        recheckSessions,
+        startRechecks() {
+            if (config) {
+                setInterval(recheckSessions, RECHECK_MS).unref();
+            }
+        },
         state() {
             return { oidcEnabled: enabled() };
         },
@@ -99,7 +159,7 @@ export function createOidcService({ config, store, sessions, externalUrls, seria
             const groupsScope = config.allowedGroups.length && settings.serverMetadata().scopes_supported?.includes('groups');
             const url = client.buildAuthorizationUrl(settings, {
                 redirect_uri: pending.redirectUri,
-                scope: groupsScope ? 'openid profile groups' : 'openid profile',
+                scope: [...new Set(['openid', 'profile', ...(groupsScope ? ['groups'] : []), ...config.extraScopes])].join(' '),
                 state: pending.state,
                 nonce: pending.nonce,
                 code_challenge: await client.calculatePKCECodeChallenge(pending.verifier),
@@ -119,8 +179,9 @@ export function createOidcService({ config, store, sessions, externalUrls, seria
             }
             delete session.oidcLogin;
             let claims;
+            let refreshToken;
             try {
-                claims = await redeem(pending, query);
+                ({ claims, refreshToken } = await redeem(pending, query));
             } catch (cause) {
                 recordAuthentication(req, 'oidc', 'failure');
                 throw new AppError('OIDC_FAILED', { cause });
@@ -136,7 +197,11 @@ export function createOidcService({ config, store, sessions, externalUrls, seria
                 }
                 const id = createHash('sha256').update(JSON.stringify([claims.iss, claims.sub])).digest('hex').slice(0, 32);
                 const name = String(claims.preferred_username || claims.sub).slice(0, 128);
-                sessions.createSession(req, res, 'management').actor = { type: 'user', id, name };
+                const signedIn = sessions.createSession(req, res, 'management', refreshToken ? undefined : UNCHECKED_SESSION_MS);
+                signedIn.actor = { type: 'user', id, name };
+                if (refreshToken) {
+                    grants.set(signedIn.id, { session: signedIn, subject: claims.sub, refreshToken, confirmedAt: now() });
+                }
                 recordAuthentication(req, 'oidc', 'success');
             });
         },

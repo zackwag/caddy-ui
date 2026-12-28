@@ -22,6 +22,7 @@ export async function authFixture({ env = {}, now, store, federationCentrals = [
     // Mounted as in index.js
     const federation = createFederationSessions({ centrals: federationCentrals, now });
     service.sessions.onAllSessionsRevoked(() => federation.revokeAll());
+    service.sessions.onSessionEnded(id => federation.revokeApprovedBy(id));
     const server = await serve(app => {
         app.use('/api', createCrossSiteMiddleware(env.CADDY_UI_EXTERNAL_URL));
         app.use('/api', createApiTokenMiddleware(service, federation));

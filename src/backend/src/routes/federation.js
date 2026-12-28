@@ -3,7 +3,7 @@ import { AppError } from '../AppError.js';
 import { audited } from '../auditLog.js';
 import { FEDERATION_SESSION_MS } from '../federationSessions.js';
 import { findInstance, isRemoteInstance } from '../instances.js';
-import { browserSessionId } from '../middleware/auth.js';
+import { approvingSessionId, browserSessionId } from '../middleware/auth.js';
 
 // What a central caddy/ui is asking for, checked before the administrator sees it.
 function requestedAccess(federation, { client, instance }) {
@@ -61,7 +61,7 @@ export function createFederationRouter(federation, remotes) {
         const { client, instance } = requestedAccess(federation, req.body ?? {});
         const code = await audited(req, { action: 'federation.approve', instanceId: instance.id, instanceName: instance.name, details: { client } },
             async () => {
-                const issued = federation.issueCode({ client, instanceId: instance.id, challenge: req.body.challenge });
+                const issued = federation.issueCode({ client, instanceId: instance.id, challenge: req.body.challenge, approvedBy: approvingSessionId(req) });
                 if (!issued) {
                     throw new AppError('VALIDATION_FAILED', { context: { field: 'challenge' } });
                 }

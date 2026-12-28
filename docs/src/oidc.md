@@ -12,6 +12,7 @@ The provider decides who someone is, and your allow-list decides whether they ge
     - Flow: authorization code, with PKCE (`S256`)
     - Client authentication: `client_secret_basic`
     - Scopes: `openid` and `profile`, plus `groups` if your provider has that scope and you allow groups
+    - Refresh tokens: allowed. Authelia and Authentik also need the `offline_access` scope; Keycloak doesn't
 1. Configure the backend and restart it:
 
 ```yaml
@@ -21,6 +22,7 @@ environment:
   - CADDY_UI_OIDC_CLIENT_ID=caddy-ui
   - CADDY_UI_OIDC_CLIENT_SECRET=your-client-secret
   - CADDY_UI_OIDC_ALLOWED_GROUPS=caddy-admins
+  - CADDY_UI_OIDC_EXTRA_SCOPES=offline_access # Authelia and Authentik
 ```
 
 The login page then shows **Sign in with SSO**. An incomplete configuration stops the backend at startup and names what's missing.
@@ -34,13 +36,23 @@ Set at least one of these. Someone who matches either is allowed; values are com
 
 Claims are read from both the ID token and the provider's user info endpoint.
 
+## When someone loses access
+
+Every five minutes the backend asks the provider about each person signed in this way, and applies the allow-list again. If the provider refuses, or they're no longer in an allowed group, their session ends, along with its live log streams and any access they approved for a [central caddy/ui](instances.md).
+
+- If the provider can't be reached, sessions continue until 15 minutes after its last answer. They end at the next check after that.
+- If the provider doesn't issue a refresh token, there's nothing to recheck with, so the session lasts one hour instead of 24.
+- [API tokens](api-tokens.md) someone created keep working. They only read status and metrics; revoke them under **Security** if needed.
+
+Refresh tokens are kept in memory only, never on disk or in the browser.
+
 ## Provider certificates
 
 The issuer must use HTTPS with a certificate the backend trusts. If it comes from a private CA, such as Caddy's own `tls internal`, mount the root certificate into the backend container and point `NODE_EXTRA_CA_CERTS` at it.
 
 ## Sessions and security
 
-- Single sign-on creates the same 24-hour session as a password. Removing someone at the provider doesn't end a session they already have; restart the backend to end every session.
+- Single sign-on creates the same kind of session as a password, for up to 24 hours while the provider keeps confirming it. If the provider's own session ends sooner, as Keycloak's does, so does this one.
 - caddy/ui's authenticator codes don't apply to single sign-on. Require a second factor at the provider.
 - Signing out of caddy/ui doesn't sign you out of the provider.
 - History and the activity log name the person who signed in, not the local administrator.

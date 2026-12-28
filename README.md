@@ -295,6 +295,7 @@ Most backend variables have sensible defaults. Set `CADDY_UI_EXTERNAL_URL` for b
 | `CADDY_UI_OIDC_CLIENT_SECRET` | — | Client secret registered with the OIDC provider |
 | `CADDY_UI_OIDC_ALLOWED_USERS` | — | Comma-separated usernames (`preferred_username`) that may sign in with OIDC. Each gets full management access. |
 | `CADDY_UI_OIDC_ALLOWED_GROUPS` | — | Comma-separated provider groups (`groups`) whose members may sign in with OIDC. Each gets full management access. |
+| `CADDY_UI_OIDC_EXTRA_SCOPES` | — | Extra scopes to request, such as `offline_access`, which Authelia and Authentik need to let caddy/ui [recheck access](https://zackwag.github.io/caddy-ui/oidc.html#when-someone-loses-access) while someone is signed in |
 | `CADDY_UI_TRUSTED_PROXIES` | bundled frontend | Backend: unset discovers only `caddy-ui-frontend` by DNS; blank disables trust. An explicit comma-separated IP/CIDR list overrides discovery. See [client addresses and rate limits](#client-addresses-and-rate-limits). |
 | `CADDY_UI_TRUSTED_UPSTREAMS` | — | Frontend nginx: comma-separated upstream proxy IPs/CIDRs allowed to supply client addresses, such as the Caddy serving the UI. Unset trusts none. |
 | `CADDY_UI_PASSWORD` | — | Legacy password, used only to authenticate credential enrollment before `auth.json` exists |
