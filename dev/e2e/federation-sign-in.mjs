@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { networkInterfaces } from 'node:os';
 import { test } from 'node:test';
 import en from '../../src/frontend/src/i18n/locales/en.js';
-import { useTestStack } from '../integration/stack.mjs';
+import { useTestStack, waitForContainerNetwork } from '../integration/stack.mjs';
 import { useBrowserFixture } from './fixture.mjs';
 
 // The central backend refuses loopback destinations.
@@ -15,6 +15,8 @@ function privateAddress() {
 test('a browser signs in to a remote instance on the remote caddy/ui and comes back to manage it', { timeout: 150000 }, async t => {
     const { page, stack: central, context, origin, waitForView } = await useBrowserFixture(t);
     const remote = await useTestStack(t, { environment: { CADDY_UI_FEDERATION_CENTRALS: origin } });
+    // Chromium is already running, and a new container network aborts its requests until it settles.
+    await waitForContainerNetwork(remote.instances.get('alpha').instance.containerName, { signal: t.signal });
     const file = (await remote.api('/caddyfile')).data;
     assert.equal((await remote.api('/caddyfile?fmt=false&sort=false', { method: 'PUT', body: file.replace('test instance: alpha', 'test instance: remote-marker'), plain: true })).status, 200);
     const backendUrl = remote.url.replace('127.0.0.1', privateAddress());
