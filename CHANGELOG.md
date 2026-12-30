@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.12.4](https://github.com/zackwag/caddy-ui/compare/v3.12.3...v3.12.4) (2026-12-30)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump @fontsource-variable/noto-sans-arabic from 5.3.1 to 6.0.0 in /src/frontend ([#690](https://github.com/zackwag/caddy-ui/issues/690)) ([23c94aa](https://github.com/zackwag/caddy-ui/commit/23c94aa035bca2d6b5580cfa38affce6bb4e2d9d))
+* **deps:** bump @fontsource/ibm-plex-mono from 5.3.2 to 6.0.0 in /src/frontend ([#691](https://github.com/zackwag/caddy-ui/issues/691)) ([dd2a8f0](https://github.com/zackwag/caddy-ui/commit/dd2a8f0bf94943d9c6d6c157d69bb42c9d68552a))
+* **deps:** bump @fontsource/ibm-plex-sans from 5.3.1 to 6.0.0 in /src/frontend ([#692](https://github.com/zackwag/caddy-ui/issues/692)) ([bcface5](https://github.com/zackwag/caddy-ui/commit/bcface52cacfd33a0b57bab4e0d4e0360b87ed86))
+* **deps:** bump the production group in /src/frontend with 3 updates ([#687](https://github.com/zackwag/caddy-ui/issues/687)) ([3f6618f](https://github.com/zackwag/caddy-ui/commit/3f6618f8dc161fab900adebf7e67513edd2f5dc7))
+
 ## [3.12.3](https://github.com/zackwag/caddy-ui/compare/v3.12.2...v3.12.3) (2026-12-23)
 
 
