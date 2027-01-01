@@ -92,8 +92,9 @@ const instanceOverview = ['instances.title', 'instances.discover', 'instances.ad
 const instanceForm = ['instances.addInstance', 'instances.name', 'instances.namePlaceholder', 'instances.adminUrl',
     'instances.containerName', 'instances.localModePlaceholder', 'instances.localModeHint', 'instances.newRoutesGoTo',
     'instances.serverHint', 'instances.caddyfilePath', 'instances.logPath', 'instances.dataPath', 'instances.add'];
-const certificateRows = ['tls.domain', 'tls.issuer', 'tls.expires', 'tls.days', 'tls.status',
-    'tls.internal', 'tls.auto'];
+// The time left itself is in hours or days, depending on the capture's age
+const certificateRows = ['tls.domain', 'tls.issuer', 'tls.expires', 'tls.timeLeft', 'tls.status',
+    'tls.internal'];
 
 // Register actual component states, not alternative implementations of the UI.
 export const scenarios = [

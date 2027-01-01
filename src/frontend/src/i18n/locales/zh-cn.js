@@ -418,10 +418,8 @@ export default {
         domain: '域名',
         issuer: '签发者',
         expires: '到期时间',
-        days: '剩余天数',
         status: '状态',
         internal: '内部',
-        auto: '自动',
         daysShort: '{{count}} 天',
         filter: {
             valid: '有效',

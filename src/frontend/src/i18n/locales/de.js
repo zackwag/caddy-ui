@@ -309,10 +309,8 @@ export default {
         domain: 'Domain',
         issuer: 'Aussteller',
         expires: 'Läuft ab',
-        days: 'Tage',
         status: 'Status',
         internal: 'Intern',
-        auto: 'automatisch',
         daysShort: '{{count}} T',
         filter: {
             valid: 'gültig',

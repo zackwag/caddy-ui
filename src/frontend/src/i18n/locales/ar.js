@@ -257,10 +257,8 @@ export default {
         "domain": "النطاق",
         "issuer": "الجهة المصدّرة",
         "expires": "تاريخ الانتهاء",
-        "days": "الأيام",
         "status": "الحالة",
         "internal": "داخلية",
-        "auto": "تلقائي",
         "daysShort": "{{count}} يوم",
         "filter": {
             "valid": "صالحة",
