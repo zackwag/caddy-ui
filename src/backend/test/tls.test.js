@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectManagedDomains, isManagedDomain, markSuperseded } from '../src/certificates.js';
+import { collectManagedDomains, isManagedDomain, isOnDemand, markSuperseded } from '../src/certificates.js';
 
 const site = (...hosts) => ({ match: [{ host: hosts }], handle: [] });
 
@@ -47,6 +47,29 @@ describe('isManagedDomain', () => {
         const managed = new Set(['*.example.com']);
         expect(isManagedDomain('wildcard_.example.com', managed)).toBe(true);
         expect(isManagedDomain('a.example.com', managed)).toBe(false);
+    });
+});
+
+describe('isOnDemand', () => {
+    const tlsApp = (...policies) => ({ automation: { policies } });
+
+    it('follows the policy that covers the name', () => {
+        const app = tlsApp({ subjects: ['A.example.com', '*.demand.example.com'], on_demand: true }, { subjects: ['b.example.com'] });
+        expect(isOnDemand('a.example.com', app)).toBe(true);
+        expect(isOnDemand('x.demand.example.com', app)).toBe(true);
+        expect(isOnDemand('wildcard_.demand.example.com', app)).toBe(true);
+        expect(isOnDemand('b.example.com', app)).toBe(false);
+        expect(isOnDemand('x.y.demand.example.com', app)).toBe(false);
+    });
+
+    it('takes the first match, where a policy without subjects covers every name', () => {
+        const app = tlsApp({ subjects: ['a.example.com'] }, { on_demand: true });
+        expect(isOnDemand('a.example.com', app)).toBe(false);
+        expect(isOnDemand('b.example.com', app)).toBe(true);
+    });
+
+    it('is false without automation policies', () => {
+        expect(isOnDemand('a.example.com', null)).toBe(false);
     });
 });
 
