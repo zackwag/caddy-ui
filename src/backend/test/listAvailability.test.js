@@ -155,6 +155,22 @@ describe('GET /api/tls', () => {
         expect(await res.json()).toMatchObject({ code: 'CERTIFICATE_READ_FAILED' });
     });
 
+    it.each(['local', 'acme-v02.api.letsencrypt.org-directory'])('marks a lapsed %s certificate expired unless Caddy issues it on demand', async issuer => {
+        const policies = [{ subjects: ['app.example.com'], on_demand: true }];
+        let tlsApp = null;
+        caddyGet.mockImplementation(async path => (path === '/config/apps/http/servers' ? servers : tlsApp));
+        await storeCert(issuer);
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2127-01-01') });
+        try {
+            expect((await get('/tls')).body).toMatchObject([{ status: 'expired', deletable: false }]);
+            tlsApp = { automation: { policies } };
+            markConfigChanged('http://caddy:2019');
+            expect((await get('/tls')).body).toMatchObject([{ status: 'valid', deletable: false }]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     describe('deletion', () => {
         const local = 'local';
         const acme = 'acme-v02.api.letsencrypt.org-directory';

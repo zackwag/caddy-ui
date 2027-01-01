@@ -90,17 +90,28 @@ export function isManagedDomain(certDir, managedDomains) {
     return managedDomains.has(certificateName(certDir));
 }
 
-// Returns null when the config can't be read, so certs aren't reported as
-// orphaned (and offered for deletion) just because Caddy was unreachable.
-async function getManagedDomains(adminUrl) {
+// Whether Caddy only renews a name's certificate when a visitor asks for it, so
+// one past its expiry is normal. Like Caddy, takes the first policy that covers
+// the name; a policy without subjects covers every name.
+export function isOnDemand(certDir, tlsApp) {
+    const name = certificateName(certDir);
+    const wildcard = name.replace(/^[^.]+/, '*');
+    const policy = (tlsApp?.automation?.policies || []).find(({ subjects }) => !subjects?.length
+        || subjects.some(subject => [name, wildcard].includes(subject.toLowerCase())));
+    return policy?.on_demand === true;
+}
+
+// managedDomains is null when the config can't be read, so certs aren't reported
+// as orphaned (and offered for deletion) just because Caddy was unreachable.
+async function getTlsConfig(adminUrl) {
     try {
         const [tlsApp, servers] = await Promise.all([
             caddyGet('/config/apps/tls', adminUrl),
             getServers(adminUrl),
         ]);
-        return collectManagedDomains(tlsApp, servers);
+        return { tlsApp, managedDomains: collectManagedDomains(tlsApp, servers) };
     } catch {
-        return null;
+        return { tlsApp: null, managedDomains: null };
     }
 }
 
@@ -129,7 +140,7 @@ export function markSuperseded(certs) {
 export async function listCertificates({ containerName, dataPath, adminUrl }, { quiet = false } = {}) {
     const results = [];
     const certsPath = join(dataPath, 'certificates');
-    const managedDomains = await getManagedDomains(adminUrl);
+    const { tlsApp, managedDomains } = await getTlsConfig(adminUrl);
 
     let issuers;
     try {
@@ -175,8 +186,10 @@ export async function listCertificates({ containerName, dataPath, adminUrl }, { 
             let status;
             if (isManaged === false) {
                 status = 'orphaned';
+            } else if (isOnDemand(domain, tlsApp)) {
+                status = 'valid';
             } else if (daysRemaining < 0) {
-                status = isInternal ? 'valid' : 'expired';
+                status = 'expired';
             } else if (daysRemaining < EXPIRING_DAYS && !isInternal) {
                 status = 'expiring';
             } else {

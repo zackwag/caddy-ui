@@ -100,7 +100,7 @@ instances, administrator login, and responsive dark/light themes.
 - Route discovery across HTTP servers, including nested upstreams
 - Upstream pool health checks with TCP fallback, plus persisted upstream/route history (7-day default retention)
 - Notification providers and trigger controls with configurable debounce
-- Certificate expiry checks, orphan/superseded/expired certificate cleanup, and root CA download
+- Certificate expiry checks, orphaned/superseded certificate cleanup, and root CA download
 - Caddyfile snapshots on save, live SSE logs, and access-log configuration
 - Persistent server labels, route notes and UI settings
 - Administrator cookie sessions, CSRF protection and scoped read-only integration tokens
@@ -550,7 +550,7 @@ See the [API reference](https://zackwag.github.io/caddy-ui/api.html) for endpoin
 | `GET` | `/api/health/uptime` | Uptime stats per upstream from persisted history, sampled every 30 seconds by the backend |
 | `GET` | `/api/health/history` | Raw timestamped checks for one upstream, for the route status history view |
 | `GET` | `/api/tls` | List all certificates with expiry and status |
-| `DELETE` | `/api/tls/:domain` | Delete an orphaned, superseded, or expired internal cert |
+| `DELETE` | `/api/tls/:domain` | Delete an orphaned or superseded cert |
 | `GET` | `/api/tls/ca` | Download Caddy's root CA certificate |
 | `GET` | `/api/logs` | Last 200 lines of the instance's Caddy log file or container output (`?excludeOwn=true` hides caddy/ui's own requests); 404 if the file is missing, 503 if the container is unreachable, 500 if reading fails |
 | `GET` | `/api/logs/stream` | SSE stream of live log output; failures include an error code and request ID |
