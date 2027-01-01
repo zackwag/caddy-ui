@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.12.6](https://github.com/zackwag/caddy-ui/compare/v3.12.5...v3.12.6) (2027-01-01)
+
+
+### Features
+
+* **tls:** show certificate details and filter by issuer ([#702](https://github.com/zackwag/caddy-ui/issues/702)) ([acf803d](https://github.com/zackwag/caddy-ui/commit/acf803dd577e208df2f7043a15974dc00961606f))
+
+
+### Miscellaneous Chores
+
+* release as 3.12.6 ([864eb21](https://github.com/zackwag/caddy-ui/commit/864eb21702e3093089152f053660381f965b552a))
+
 ## [3.12.5](https://github.com/zackwag/caddy-ui/compare/v3.12.4...v3.12.5) (2027-01-01)
 
 
