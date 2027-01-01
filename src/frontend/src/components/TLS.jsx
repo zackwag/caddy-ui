@@ -57,12 +57,16 @@ export default function TLS({ toast, confirm }) {
     const filtered = certs.filter(cert => (filter === "all" ? isInUse(cert) : cert.status === filter)
         && (!issuerFilter || issuerLabel(cert) === issuerFilter));
 
-    // Only the local CA's certificates renew themselves; the rest count down
-    const daysLeft = cert => cert.isInternal ? Infinity : cert.daysRemaining;
+    // Hours within a day of expiry: the local CA's certificates only last that long
+    const timeLeft = cert => {
+        const hours = Math.floor((new Date(cert.validTo) - Date.now()) / 3_600_000);
+        return Math.abs(hours) < 24 ? t("tls.hoursShort", { count: hours }) : t("tls.daysShort", { count: cert.daysRemaining });
+    };
+    const byExpiry = (a, b) => new Date(a.validTo) - new Date(b.validTo);
     const compare = {
         domain: (a, b) => a.domain.localeCompare(b.domain),
-        expires: (a, b) => new Date(a.validTo) - new Date(b.validTo),
-        days: (a, b) => daysLeft(a) === daysLeft(b) ? 0 : daysLeft(a) - daysLeft(b),
+        expires: byExpiry,
+        timeLeft: byExpiry,
     }[sort.column];
     const sorted = [...filtered].sort((a, b) => sort.ascending ? compare(a, b) : compare(b, a));
 
@@ -216,7 +220,7 @@ export default function TLS({ toast, confirm }) {
                                     <th className="th-sortable" {...sort.header("domain")}>{t("tls.domain")} {sort.icon("domain")}</th>
                                     <th>{t("tls.issuer")}</th>
                                     <th className="th-sortable" {...sort.header("expires")}>{t("tls.expires")} {sort.icon("expires")}</th>
-                                    <th className="th-sortable" {...sort.header("days")}>{t("tls.days")} {sort.icon("days")}</th>
+                                    <th className="th-sortable" {...sort.header("timeLeft")}>{t("tls.timeLeft")} {sort.icon("timeLeft")}</th>
                                     <th>{t("tls.status")}</th>
                                     <th></th>
                                 </tr>
@@ -241,7 +245,7 @@ export default function TLS({ toast, confirm }) {
                                             {expiryBar(cert)}
                                         </td>
                                         <td className="mono" style={{ color: STATUS_COLORS[cert.status] || "var(--muted)" }}>
-                                            {cert.isInternal ? t("tls.auto") : t("tls.daysShort", { count: cert.daysRemaining })}
+                                            {timeLeft(cert)}
                                         </td>
                                         <td>{statusBadge(cert)}</td>
                                         <td className="col-actions-sm">

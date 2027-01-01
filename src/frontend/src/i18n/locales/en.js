@@ -464,11 +464,11 @@ export default {
         serialNumber: 'Serial number',
         fingerprint: 'SHA-256 fingerprint',
         expires: 'Expires',
-        days: 'Days',
+        timeLeft: 'Time left',
         status: 'Status',
         internal: 'Internal',
-        auto: 'auto',
         daysShort: '{{count}}d',
+        hoursShort: '{{count}}h',
         filter: {
             valid: 'valid',
             expiring: 'expiring',

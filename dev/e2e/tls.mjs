@@ -1,5 +1,6 @@
 // The TLS page's certificate list: an issuer filters it, on top of the status
-// filter, and a domain opens that certificate's details.
+// filter, a domain opens that certificate's details, and time left switches to
+// hours within a day of expiry.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
@@ -72,4 +73,18 @@ test("a domain opens its certificate's details", { timeout: 90000 }, async t => 
     assert.equal(await olderDetails.getByText('Serial number').count(), 0);
     await olderDetails.getByRole('button', { name: 'Close', exact: true }).click();
     await olderDetails.waitFor({ state: 'detached' });
+});
+
+test('time left counts hours within a day of expiry, and sorts by it', { timeout: 90000 }, async t => {
+    const expiring = (domain, issuerName, hours) => ({
+        ...certificate(domain, issuerName), daysRemaining: Math.floor(hours / 24),
+        validTo: new Date(Date.now() + (hours + 0.5) * 3_600_000).toUTCString(),
+    });
+    const page = await openTls(t, [
+        expiring('a.example.com', 'ZeroSSL', 53 * 24), expiring('b.internal', null, 6), expiring('c.internal', null, -3), expiring('d.example.com', 'ZeroSSL', -7 * 24),
+    ]);
+    const timesLeft = () => page.locator('tbody tr td:nth-child(4)').allTextContents();
+    assert.deepEqual(await timesLeft(), ['53d', '6h', '-3h', '-7d']);
+    await page.getByText('Time left').click();
+    assert.deepEqual(await timesLeft(), ['-7d', '-3h', '6h', '53d']);
 });
