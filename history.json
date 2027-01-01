@@ -261,6 +261,10 @@
       {
         "observedAt": "2026-12-31T06:39:22.076Z",
         "pullCount": 232429
+      },
+      {
+        "observedAt": "2027-01-01T07:07:16.506Z",
+        "pullCount": 234745
       }
     ],
     "zackwag/caddy-ui-frontend": [
@@ -523,6 +527,10 @@
       {
         "observedAt": "2026-12-31T06:39:22.076Z",
         "pullCount": 248416
+      },
+      {
+        "observedAt": "2027-01-01T07:07:16.506Z",
+        "pullCount": 252076
       }
     ]
   }
