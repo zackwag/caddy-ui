@@ -98,7 +98,7 @@ export default {
             '^"level":"(?:error|warn|info)"$',
 
             // Product / service names that are not translated
-            "^(Discord|Slack|Pushover|Gotify|Let's Encrypt)$",
+            "^(Discord|Slack|Pushover|Gotify)$",
 
             // Internal TLD examples
             '^\\.(?:internal|home)$',
