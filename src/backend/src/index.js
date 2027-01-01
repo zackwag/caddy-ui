@@ -119,6 +119,7 @@ app.use('/api', createCrossSiteMiddleware(externalUrl));
 // Central caddy/ui backends this one lets an administrator approve, from CADDY_UI_FEDERATION_CENTRALS.
 const federationSessions = createFederationSessions({ centrals: parseFederationCentrals(process.env.CADDY_UI_FEDERATION_CENTRALS) });
 authentication.sessions.onAllSessionsRevoked(() => federationSessions.revokeAll());
+authentication.sessions.onSessionEnded(id => federationSessions.revokeApprovedBy(id));
 authentication.sessions.onSessionEnded(id => remoteSessions.endSession(id));
 
 // A federated request from this backend to itself would proxy forever.
@@ -220,6 +221,7 @@ onExternalConfigurationChange(notifyConfigurationChange);
 startMonitoring();
 startConfigDriftMonitor();
 startUpdateCheck();
+authentication.oidc.startRechecks();
 
 const server = app.listen(BACKEND_PORT, error => {
     // Express wraps this callback with `once`, which fires it for whichever

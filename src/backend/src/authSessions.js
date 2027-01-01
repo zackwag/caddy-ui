@@ -55,7 +55,7 @@ export function createAuthSessions({ secure = false, now = Date.now, limit = 204
         cookie(res, '', 0);
     }
 
-    function createSession(req, res, permission = 'anonymous') {
+    function createSession(req, res, permission = 'anonymous', lifetime = permission === 'management' ? SESSION_MS : LIMITED_MS) {
         for (const [id, value] of sessions) {
             if (value.expires <= now()) {
                 remove(id);
@@ -78,7 +78,6 @@ export function createAuthSessions({ secure = false, now = Date.now, limit = 204
         revokeSession(req, res);
         const token = randomBytes(32).toString('base64url');
         const id = digest(token);
-        const lifetime = permission === 'management' ? SESSION_MS : LIMITED_MS;
         const session = { id, permission, csrf: randomBytes(32).toString('base64url'), expires: now() + lifetime, connections: new Set() };
         sessions.set(id, session);
         cookie(res, token, lifetime);
@@ -96,6 +95,10 @@ export function createAuthSessions({ secure = false, now = Date.now, limit = 204
 
     return {
         readSession, createSession, revokeSession,
+        // Ends a session by id, outside any request of its own.
+        endSession(id) {
+            remove(id);
+        },
         revokeAllSessions,
         // Called with a session's id whenever it ends: sign-out, expiry or revocation.
         onSessionEnded(listener) {

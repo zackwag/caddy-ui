@@ -43,7 +43,7 @@ Variables are filled in as text. `instancePrefix`, for example, is empty on a si
 | `token` | Name of the API token (never its secret) |
 | `versions` | Each component with an update, such as `backend v3.10.0 → v3.11.0` |
 | `releaseNotes` | Link to the release notes |
-| `method` | Sign-in method id: `password`, `password-totp`, `totp`, `passkey` or `recovery` |
+| `method` | Sign-in method id: `password`, `password-totp`, `totp`, `passkey`, `oidc` or `recovery` |
 | `methodName` | Sign-in method in words, such as `Password sign-in` |
 | `outcome` | `success` or `failure` |
 | `timestamp` | When it happened, as an ISO 8601 timestamp |
@@ -100,13 +100,13 @@ for existing installations. There are no separate destinations or event switches
 | --- | --- | --- |
 | Successful password sign-in | `info` | Normal |
 | Successful password sign-in while passkeys are registered | `warn` | High |
-| Successful passkey sign-in | `info` | Normal |
-| Rejected password or passkey sign-in | `warn` | Normal |
+| Successful passkey sign-in or single sign-on | `info` | Normal |
+| Rejected password or passkey sign-in, or failed single sign-on | `warn` | Normal |
 | Successful account recovery | `warn` | High |
 | Rejected recovery key | `warn` | High |
 
 The first failed credential check is notified immediately. Additional failures
-are counted separately for password, passkey and recovery attempts, across all
+are counted separately for password, passkey, single sign-on and recovery attempts, across all
 source IPs. At the end of the configured cooldown, one summary per method reports
 the additional count and the latest attempt's timestamp and source IP. Successful
 events are sent individually. Changing notification settings discards pending

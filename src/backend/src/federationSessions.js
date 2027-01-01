@@ -43,7 +43,7 @@ export function createFederationSessions({ centrals = [], now = Date.now, limit 
         },
         // `challenge` is the central's PKCE S256 challenge: only the central that
         // holds its verifier can redeem the code, wherever the code itself travels.
-        issueCode({ client, instanceId, challenge }) {
+        issueCode({ client, instanceId, challenge, approvedBy = null }) {
             if (!this.allows(client) || !VALUE.test(challenge ?? '') || typeof instanceId !== 'string') {
                 return null;
             }
@@ -52,7 +52,7 @@ export function createFederationSessions({ centrals = [], now = Date.now, limit 
                 return null;
             }
             const code = randomBytes(32).toString('base64url');
-            codes.set(hex(code), { client, instanceId, challenge, expires: now() + CODE_MS });
+            codes.set(hex(code), { client, instanceId, challenge, approvedBy, expires: now() + CODE_MS });
             return code;
         },
         // One attempt per code: a wrong verifier or client still uses it up.
@@ -72,7 +72,7 @@ export function createFederationSessions({ centrals = [], now = Date.now, limit 
                 return null;
             }
             const token = 'cuf_' + randomBytes(32).toString('base64url');
-            const session = { id: hex(token).slice(0, 32), client, instanceId: entry.instanceId, expires: now() + FEDERATION_SESSION_MS, connections: new Set() };
+            const session = { id: hex(token).slice(0, 32), client, instanceId: entry.instanceId, approvedBy: entry.approvedBy, expires: now() + FEDERATION_SESSION_MS, connections: new Set() };
             sessions.set(hex(token), session);
             return { token, instanceId: session.instanceId, expiresAt: new Date(session.expires).toISOString() };
         },
@@ -101,6 +101,20 @@ export function createFederationSessions({ centrals = [], now = Date.now, limit 
             sessions.delete(hex(token));
             endConnections(session, except);
             return true;
+        },
+        // The single sign-on session that approved these ended.
+        revokeApprovedBy(sessionId) {
+            for (const [key, code] of codes) {
+                if (code.approvedBy === sessionId) {
+                    codes.delete(key);
+                }
+            }
+            for (const [key, session] of sessions) {
+                if (session.approvedBy === sessionId) {
+                    sessions.delete(key);
+                    endConnections(session);
+                }
+            }
         },
         // Changing how the administrator signs in ends what earlier sign-ins approved.
         revokeAll() {

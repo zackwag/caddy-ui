@@ -123,6 +123,8 @@ describe('notification wording', () => {
             ['password-totp', 'success', true, 'Password sign-in while passkeys are configured', 'high'],
             ['passkey', 'success', false, 'Passkey sign-in succeeded', 'default'],
             ['passkey', 'failure', false, 'Passkey sign-in failed', 'default'],
+            ['oidc', 'success', true, 'Single sign-on succeeded', 'default'],
+            ['oidc', 'failure', false, 'Single sign-on failed', 'default'],
             ['totp', 'failure', false, 'Authenticator sign-in failed', 'default'],
             ['password', 'success', true, 'Password sign-in while passkeys are configured', 'high'],
             ['recovery', 'success', false, 'Account recovery succeeded', 'high'],

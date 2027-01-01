@@ -44,6 +44,13 @@ export function sessionMiddleware(req, res, next) {
     authMiddleware(req, res, next);
 }
 
+// The session whose end also ends what it approves: a single sign-on one, since
+// only the session is rechecked with the provider. null for the local administrator.
+export function approvingSessionId(req) {
+    const session = getAuthentication().sessions.readSession(req);
+    return session?.actor ? session.id : null;
+}
+
 // The browser session a request belongs to. API tokens have none, so they never reach a remote.
 export function browserSessionId(req) {
     return req.apiToken ? null : getAuthentication().sessions.readSession(req)?.id ?? null;

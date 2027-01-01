@@ -52,6 +52,8 @@ export const ERROR_REGISTRY = Object.freeze({
     PASSKEY_IP_UNAVAILABLE: { status: 403, level: 'warn' },
     PASSKEY_INVALID: { status: 400, level: 'warn' },
     PASSKEY_LIMIT: { status: 409, level: 'warn' },
+    OIDC_FAILED: { status: 400, level: 'warn' },
+    OIDC_NOT_ALLOWED: { status: 403, level: 'warn' },
     FORBIDDEN: { status: 403, level: 'warn' },
     EXTERNAL_URL_REQUIRED: { status: 403, level: 'warn' },
     EXTERNAL_URL_MISMATCH: { status: 403, level: 'warn' },

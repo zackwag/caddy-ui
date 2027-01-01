@@ -6,6 +6,7 @@ import TotpLogin from './TotpLogin.jsx';
 import AuthSetup from './AuthSetup.jsx';
 import AuthRecovery from './AuthRecovery.jsx';
 import { localizeError } from '../utils/errorMessages.js';
+import { signInWithOidc } from '../utils/oidc.js';
 import { passkeyProblem, signInWithPasskey } from '../utils/passkeys.js';
 
 export default function Login({ authState, onLogin, sessionExpired }) {
@@ -27,6 +28,17 @@ export default function Login({ authState, onLogin, sessionExpired }) {
             await onLogin();
         } catch (error) { setError(localizeError(error, t)); }
         finally { setLoading(false); }
+    }
+
+    async function oidcLogin() {
+        setLoading(true);
+        setError('');
+        try {
+            await signInWithOidc();
+        } catch (error) {
+            setError(localizeError(error, t));
+            setLoading(false);
+        }
     }
 
     const login = async event => {
@@ -86,6 +98,7 @@ export default function Login({ authState, onLogin, sessionExpired }) {
                 <button type="button" className="btn btn--full" disabled={loading || !!problem} onClick={passkeyLogin}>{t('passkeys.signIn')}</button>
                 {problem && <p className="auth-help">{t(problem.key, problem.values)}</p>}
             </>}
+            {authState?.oidcEnabled && <button type="button" className="btn btn--full" disabled={loading} onClick={oidcLogin}>{t('login.oidcSignIn')}</button>}
             {!authState?.setupRequired && <button type="button" className="btn btn--full" disabled={loading} onClick={() => setRecovering(true)}>{t('login.forgotPassword')}</button>}
         </LoginCard>
     );

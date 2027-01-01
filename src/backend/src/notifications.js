@@ -69,7 +69,7 @@ const MAX_AUTHENTICATION_DELIVERIES = 8;
 let authenticationDeliveries = 0;
 let authenticationBusyReported = false;
 
-const AUTHENTICATION_NAMES = { recovery: 'Account recovery', totp: 'Authenticator sign-in', 'password-totp': 'Password and authenticator sign-in', password: 'Password sign-in', passkey: 'Passkey sign-in' };
+const AUTHENTICATION_NAMES = { recovery: 'Account recovery', totp: 'Authenticator sign-in', 'password-totp': 'Password and authenticator sign-in', password: 'Password sign-in', passkey: 'Passkey sign-in', oidc: 'Single sign-on' };
 
 // Only failures are summarized, so `additional` implies one.
 function authenticationEvent(event, additional) {

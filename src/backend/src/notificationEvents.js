@@ -22,7 +22,7 @@ export const VARIABLES = {
     token: 'Name of the API token (never its secret)',
     versions: 'Each component with an update, such as `backend v3.10.0 → v3.11.0`',
     releaseNotes: 'Link to the release notes',
-    method: 'Sign-in method id: `password`, `password-totp`, `totp`, `passkey` or `recovery`',
+    method: 'Sign-in method id: `password`, `password-totp`, `totp`, `passkey`, `oidc` or `recovery`',
     methodName: 'Sign-in method in words, such as `Password sign-in`',
     outcome: '`success` or `failure`',
     timestamp: 'When it happened, as an ISO 8601 timestamp',

@@ -290,6 +290,12 @@ Most backend variables have sensible defaults. Set `CADDY_UI_EXTERNAL_URL` for b
 | `CADDY_UI_ADDITIONAL_LANGUAGES` | — | Comma-separated preview UI language codes to opt into (for example `es-es` for the partial Spanish (Spain) catalog). Reviewed languages (currently English, Arabic and German) are enabled by default. Only installed frontend catalogs are shown; this setting controls availability, not build contents. Missing translations fall back to English. Bundled fonts (e.g. Noto Sans Arabic) load automatically when their language is selected. |
 | `CADDY_UI_EXTERNAL_URL` | — | Comma-separated browser-facing UI URLs, including scheme and external port (e.g. `https://caddy.internal,http://192.168.4.87:9877`). Their origins validate browser writes when Fetch Metadata is absent, as on plain HTTP. Required for those writes; never inferred from proxy headers. Passkeys use the first HTTPS non-IP URL. |
 | `CADDY_UI_FEDERATION_CENTRALS` | — | Comma-separated origins of central caddy/ui installations (e.g. `https://caddy.internal`) that may ask to manage this one's instances. An administrator approves each request on this caddy/ui's own page. Unset turns federation off. |
+| `CADDY_UI_OIDC_ISSUER` | — | HTTPS issuer URL of an OpenID Connect provider (Authelia, Authentik, Keycloak, ...) for optional [single sign-on](https://zackwag.github.io/caddy-ui/oidc.html). Needs the client ID, client secret, an allow-list and `CADDY_UI_EXTERNAL_URL`. |
+| `CADDY_UI_OIDC_CLIENT_ID` | — | Client ID registered with the OIDC provider |
+| `CADDY_UI_OIDC_CLIENT_SECRET` | — | Client secret registered with the OIDC provider |
+| `CADDY_UI_OIDC_ALLOWED_USERS` | — | Comma-separated usernames (`preferred_username`) that may sign in with OIDC. Each gets full management access. |
+| `CADDY_UI_OIDC_ALLOWED_GROUPS` | — | Comma-separated provider groups (`groups`) whose members may sign in with OIDC. Each gets full management access. |
+| `CADDY_UI_OIDC_EXTRA_SCOPES` | — | Extra scopes to request, such as `offline_access`, which Authelia and Authentik need to let caddy/ui [recheck access](https://zackwag.github.io/caddy-ui/oidc.html#when-someone-loses-access) while someone is signed in |
 | `CADDY_UI_TRUSTED_PROXIES` | bundled frontend | Backend: unset discovers only `caddy-ui-frontend` by DNS; blank disables trust. An explicit comma-separated IP/CIDR list overrides discovery. See [client addresses and rate limits](#client-addresses-and-rate-limits). |
 | `CADDY_UI_TRUSTED_UPSTREAMS` | — | Frontend nginx: comma-separated upstream proxy IPs/CIDRs allowed to supply client addresses, such as the Caddy serving the UI. Unset trusts none. |
 | `CADDY_UI_PASSWORD` | — | Legacy password, used only to authenticate credential enrollment before `auth.json` exists |
@@ -360,6 +366,8 @@ The browser receives a host-only, HttpOnly, SameSite=Strict cookie scoped to `/a
 Open **Security → User** to change the administrator username or password. A username-only change requires the current password; password changes require fresh passkey verification or the password plus TOTP when enabled. Successful changes renew this browser's session and revoke every old session and live log stream. API tokens, passkeys and the recovery key remain valid. Failed saves leave the existing credentials and sessions unchanged.
 
 **Security → Auth** supports three passkeys and one [TOTP authenticator](https://zackwag.github.io/caddy-ui/totp.html). Password sign-in requires a code when TOTP is enabled; passkeys work independently. Failed TOTP checks share a persistent account cooldown across sessions. Credential changes require fresh verification. Passkeys need HTTPS and a matching `CADDY_UI_EXTERNAL_URL`; TOTP also works over HTTP but cannot protect that connection from interception. Records persist in `AUTH_PATH` when its volume is retained. Auth backups contain the recoverable TOTP seed; protect them and consider host/dataset encryption. See the [passkey guide](https://zackwag.github.io/caddy-ui/passkeys.html).
+
+Optional [single sign-on](https://zackwag.github.io/caddy-ui/oidc.html) lets allow-listed users or groups of an OpenID Connect provider sign in alongside the local administrator, which stays available if the provider is down.
 
 Save the recovery key shown after setup. The recovery form accepts that key and a new password, rotates the recovery key, disables TOTP and revokes every session, API token and passkey. Save the replacement key, then sign in normally. Recovery does not grant an unrestricted bypass session. Key responses are marked `Cache-Control: no-store` and keys are never deliberately logged.
 
@@ -502,6 +510,8 @@ See the [API reference](https://zackwag.github.io/caddy-ui/api.html) for endpoin
 |--------|----------|-------------|
 | `POST` | `/api/auth/sessions` | Check password; return `totpRequired` when a code is needed (CSRF required) |
 | `POST` | `/api/auth/sessions/totp` | Complete password sign-in with `{ code }` (pending session + CSRF) |
+| `POST` | `/api/auth/oidc/authorize` | Begin OIDC sign-in; return the provider `url` to open (anonymous context + CSRF) |
+| `POST` | `/api/auth/oidc/callback` | Complete OIDC sign-in with `{ query }`, the query string the provider sent back (same context + CSRF) |
 | `POST` | `/api/auth/totp/setup` | Propose a seed using fresh credential proof (management + CSRF) |
 | `POST` | `/api/auth/totp/confirm` | Activate the proposed seed using `{ code }` (management + CSRF) |
 | `DELETE` | `/api/auth/totp/setup` | Cancel proposed enrollment (management + CSRF) |
