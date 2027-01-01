@@ -11,6 +11,8 @@ updates:
     directory: "/src/backend"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "chore"
       prefix-development: "build"
@@ -27,6 +29,8 @@ updates:
     directory: "/src/frontend"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "chore"
       prefix-development: "build"
@@ -48,6 +52,8 @@ updates:
     directory: "/dev"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "build"
       include: "scope"
@@ -64,6 +70,8 @@ updates:
     directory: "/docs"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "build"
       include: "scope"
@@ -75,6 +83,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "ci"
       include: "scope"
