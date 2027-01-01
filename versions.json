@@ -49,6 +49,7 @@
     },
     "edge": {
       "backend": [
+        "edge-ee645e9",
         "edge-9eb8a2d",
         "edge-acf803d",
         "edge-00514fe",
@@ -67,8 +68,7 @@
         "edge-7d96c9a",
         "edge-9b273b9",
         "edge-037fe2e",
-        "edge-9bccc4a",
-        "edge-45ba47b"
+        "edge-9bccc4a"
       ],
       "frontend": [
         "edge-9eb8a2d",
