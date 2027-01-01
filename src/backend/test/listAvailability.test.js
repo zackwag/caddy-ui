@@ -52,10 +52,10 @@ const get = async path => {
     return { status: res.status, body: await res.json() };
 };
 
-async function storeCert(issuer = 'acme-v02.api.letsencrypt.org-directory') {
+async function storeCert(issuer = 'acme-v02.api.letsencrypt.org-directory', cert = fixtureCert) {
     const certDir = join(instance.dataPath, 'certificates', issuer, 'app.example.com');
     await mkdir(certDir, { recursive: true });
-    await copyFile(fixtureCert, join(certDir, 'app.example.com.crt'));
+    await copyFile(cert, join(certDir, 'app.example.com.crt'));
 }
 
 describe('GET /api/routes', () => {
@@ -117,6 +117,25 @@ describe('GET /api/tls', () => {
         const { status, body } = await get('/tls');
         expect(status).toBe(200);
         expect(body).toMatchObject([{ domain: 'app.example.com', isManaged: true, status: 'valid' }]);
+    });
+
+    it('names the issuer from the certificate, by organization without its legal form when it has one', async () => {
+        caddyGet.mockResolvedValue(null);
+        await storeCert();
+        expect((await get('/tls')).body).toMatchObject([{ issuerName: 'app.example.com' }]);
+        await storeCert(undefined, new URL('./fixtures/organization-issuer.crt', import.meta.url));
+        expect((await get('/tls')).body).toMatchObject([{ issuerName: 'Example CA' }]);
+    });
+
+    it('describes each certificate', async () => {
+        caddyGet.mockResolvedValue(null);
+        await storeCert(undefined, new URL('./fixtures/organization-issuer.crt', import.meta.url));
+        expect((await get('/tls')).body).toMatchObject([{
+            issuerDetail: 'O=Example CA GmbH, CN=Example Intermediate 1',
+            names: ['app.example.com', '*.app.example.com', '192.0.2.1'],
+            serialNumber: '0123456789ABCDEF',
+            fingerprint: expect.stringMatching(/^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/),
+        }]);
     });
 
     it("still lists certificates when Caddy's config is unavailable, with management unknown", async () => {

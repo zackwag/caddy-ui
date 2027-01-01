@@ -1044,6 +1044,9 @@ export const css = `
     font-weight: 500;
     white-space: nowrap;
   }
+  .badge--button { cursor: pointer; }
+  .badge--button:hover, .badge--button[aria-pressed="true"] { border-color: currentColor; }
+  .badge--button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .badge-green  { background: color-mix(in srgb, var(--accent) 10%, transparent);  color: var(--accent);  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
   .badge-blue   { background: color-mix(in srgb, var(--accent2) 10%, transparent); color: var(--accent2); border: 1px solid color-mix(in srgb, var(--accent2) 25%, transparent); }
   .badge-red    { background: color-mix(in srgb, var(--danger) 10%, transparent);  color: var(--danger);  border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent); }
@@ -1401,6 +1404,12 @@ export const css = `
     border-radius: 2px;
   }
   .search-clear:hover { color: var(--text); }
+
+  .cert-domain { padding: 0; border: 0; border-bottom: 1px dashed var(--border2); background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  .cert-domain:hover { color: var(--accent); border-color: var(--accent); }
+  .cert-domain:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .cert-details { display: grid; gap: 14px; margin: 0; }
+  .cert-details dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
 
   .col-picker { position: relative; }
 

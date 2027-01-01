@@ -5,7 +5,8 @@ import { Trans, useTranslation } from "react-i18next";
 import { useLoad } from "../hooks/usePoll.js";
 import { useSort } from "../hooks/useSort.jsx";
 import { apiFetch, instanceUrl } from "../utils/api.js";
-import { formatDate } from "../utils/format.js";
+import { formatDate, formatDateTime } from "../utils/format.js";
+import Modal from "./Modal.jsx";
 
 const STATUS_COLORS = { expired: "var(--danger)", expiring: "var(--warn)" };
 
@@ -16,6 +17,9 @@ export default function TLS({ toast, confirm }) {
     // Kept until a load succeeds, so unreadable storage isn't shown as "no certificates"
     const [loadError, setLoadError] = useState(null);
     const [filter, setFilter] = useState("all");
+    // An issuer's label, applied on top of the status filter
+    const [issuerFilter, setIssuerFilter] = useState(null);
+    const [selected, setSelected] = useState(null);
     const sort = useSort("domain");
 
     const load = useCallback(signal => {
@@ -49,9 +53,9 @@ export default function TLS({ toast, confirm }) {
         superseded: count('superseded'),
     };
 
-    const filtered = filter === "all"
-        ? certs.filter(isInUse)
-        : certs.filter(c => c.status === filter);
+    const issuerLabel = cert => cert.issuer === 'acme' ? cert.issuerName || cert.issuerDir : t("tls.internal");
+    const filtered = certs.filter(cert => (filter === "all" ? isInUse(cert) : cert.status === filter)
+        && (!issuerFilter || issuerLabel(cert) === issuerFilter));
 
     // Only the local CA's certificates renew themselves; the rest count down
     const daysLeft = cert => cert.isInternal ? Infinity : cert.daysRemaining;
@@ -103,6 +107,29 @@ export default function TLS({ toast, confirm }) {
 
     return (
         <div className="gap-16">
+            {selected && (
+                <Modal title={selected.domain} style={{ width: 560 }} onClose={() => setSelected(null)}>
+                    <dl className="cert-details">
+                        {[
+                            [t("tls.status"), statusBadge(selected)],
+                            [t("tls.names"), selected.names?.join(", ")],
+                            [t("tls.issuer"), selected.issuerDetail || issuerLabel(selected)],
+                            [t("tls.validFrom"), formatDateTime(selected.validFrom)],
+                            [t("tls.expires"), formatDateTime(selected.validTo)],
+                            [t("tls.serialNumber"), selected.serialNumber],
+                            [t("tls.fingerprint"), selected.fingerprint],
+                        ].filter(([, value]) => value).map(([label, value]) => (
+                            <div key={label}>
+                                <dt className="field-label">{label}</dt>
+                                <dd className="mono">{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                    <div className="btn-row flex-end" style={{ marginTop: 20 }}>
+                        <button className="btn btn-ghost" onClick={() => setSelected(null)}>{t("common.close")}</button>
+                    </div>
+                </Modal>
+            )}
             <div className="card">
                 <div className="flex-between">
                     <div>
@@ -151,6 +178,11 @@ export default function TLS({ toast, confirm }) {
                         {t("tls.certificates")} {filter !== "all" && `— ${t(`tls.filter.${filter}`)}`}
                     </span>
                     <div className="btn-row">
+                        {issuerFilter && (
+                            <button className="btn btn-ghost btn--sm" title={t("tls.clearIssuerFilter")} onClick={() => setIssuerFilter(null)}>
+                                {issuerFilter} <UtilityIcon name="close" />
+                            </button>
+                        )}
                         {summary.orphaned > 0 && (
                             <span
                                 className="section-label"
@@ -192,8 +224,18 @@ export default function TLS({ toast, confirm }) {
                             <tbody>
                                 {sorted.map((cert, i) => (
                                     <tr key={i} style={{ opacity: isInUse(cert) ? 1 : 0.6 }}>
-                                        <td className="mono">{cert.domain}</td>
-                                        <td><span className={`badge ${cert.issuer === 'acme' ? 'badge-blue' : 'badge-muted'}`}>{cert.issuer === 'acme' ? "Let's Encrypt" : t("tls.internal")}</span></td>
+                                        <td className="mono"><button type="button" className="cert-domain" aria-haspopup="dialog" onClick={() => setSelected(cert)}>{cert.domain}</button></td>
+                                        <td>
+                                            <button
+                                                type="button"
+                                                className={`badge badge--button ${cert.issuer === 'acme' ? 'badge-blue' : 'badge-muted'}`}
+                                                aria-pressed={issuerFilter === issuerLabel(cert)}
+                                                title={issuerFilter ? t("tls.clearIssuerFilter") : t("tls.filterByIssuer", { issuer: issuerLabel(cert) })}
+                                                onClick={() => setIssuerFilter(issuerFilter ? null : issuerLabel(cert))}
+                                            >
+                                                {issuerLabel(cert)}
+                                            </button>
+                                        </td>
                                         <td>
                                             <div className="mono" style={{ fontSize: 12 }}>{formatDate(cert.validTo)}</div>
                                             {expiryBar(cert)}

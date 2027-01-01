@@ -19,11 +19,23 @@ const LOCAL_MODE_HINTS = {
     'permission denied': "Give caddy-ui's user read access to Caddy's data directory",
 };
 
+// Legal form at the end of an issuer's organization: "ZeroSSL GmbH" reads better as "ZeroSSL"
+const COMPANY_SUFFIX = /,? (?:GmbH|LLC|Inc\.?|Ltd\.?)$/;
+
 async function parseCert(containerName, certPath) {
     try {
         const pem = await readContainerFile(containerName, certPath);
         const cert = new X509Certificate(pem);
-        return { validFrom: cert.validFrom, validTo: cert.validTo, subject: cert.subject, issuer: cert.issuer };
+        const { O, CN } = cert.toLegacyObject().issuer;
+        return {
+            validFrom: cert.validFrom,
+            validTo: cert.validTo,
+            issuerName: O ? String(O).replace(COMPANY_SUFFIX, '') : CN,
+            issuerDetail: cert.issuer.replaceAll('\n', ', '),
+            names: cert.subjectAltName?.split(', ').map(name => name.replace(/^(?:DNS|IP Address):/, '')) ?? [],
+            serialNumber: cert.serialNumber,
+            fingerprint: cert.fingerprint256,
+        };
     } catch {
         return null;
     }
@@ -171,7 +183,7 @@ export async function listCertificates({ containerName, dataPath, adminUrl }, { 
                 status = 'valid';
             }
 
-            results.push({ domain, issuer: isInternal ? 'internal' : 'acme', issuerDir: issuer, validFrom: info.validFrom, validTo: info.validTo, daysRemaining, isManaged, isInternal, status });
+            results.push({ domain, issuer: isInternal ? 'internal' : 'acme', issuerDir: issuer, ...info, daysRemaining, isManaged, isInternal, status });
         }
     }
 
