@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.12.7](https://github.com/zackwag/caddy-ui/compare/v3.12.6...v3.12.7) (2027-01-01)
+
+
+### Bug Fixes
+
+* **tls:** mark expired internal certificates as expired ([#706](https://github.com/zackwag/caddy-ui/issues/706)) ([ee645e9](https://github.com/zackwag/caddy-ui/commit/ee645e9fb0936a438e6fc56eab2c9e718ae5c1ea))
+* **tls:** show hours left on short-lived certificates ([#705](https://github.com/zackwag/caddy-ui/issues/705)) ([e0f1dff](https://github.com/zackwag/caddy-ui/commit/e0f1dff4abf307d39b2dfd22ee59927d8ebe58d1))
+
 ## [3.12.6](https://github.com/zackwag/caddy-ui/compare/v3.12.5...v3.12.6) (2027-01-01)
 
 
