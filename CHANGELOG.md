@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.12.5](https://github.com/zackwag/caddy-ui/compare/v3.12.4...v3.12.5) (2027-01-01)
+
+
+### Bug Fixes
+
+* **tls:** mark replaced ACME certificates as superseded ([#697](https://github.com/zackwag/caddy-ui/issues/697)) ([3e376ce](https://github.com/zackwag/caddy-ui/commit/3e376ce50d97339c0a82c90886705668b76b9100))
+
 ## [3.12.4](https://github.com/zackwag/caddy-ui/compare/v3.12.3...v3.12.4) (2026-12-30)
 
 
