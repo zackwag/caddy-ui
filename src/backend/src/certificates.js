@@ -92,6 +92,22 @@ async function getManagedDomains(adminUrl) {
     }
 }
 
+// Marks certificates another one has replaced: the local CA's once the domain
+// has an ACME certificate, and an ACME one left to lapse after Caddy switched
+// to another issuer (Let's Encrypt to ZeroSSL, for example).
+export function markSuperseded(certs) {
+    const acme = certs.filter(cert => !cert.isInternal);
+    const acmeDomains = new Set(acme.map(cert => cert.domain));
+    // Browsers don't trust staging certificates, so they replace nothing
+    const renewedDomains = new Set(acme.filter(cert => cert.status === 'valid' && !cert.issuerDir.includes('staging')).map(cert => cert.domain));
+    for (const cert of certs) {
+        const lapsing = cert.status === 'expired' || cert.status === 'expiring';
+        if (cert.isInternal ? acmeDomains.has(cert.domain) : lapsing && renewedDomains.has(cert.domain)) {
+            cert.status = 'superseded';
+        }
+    }
+}
+
 // Caddy creates its data directory, and the certificates directory in it,
 // only once it stores something, so an HTTP-only setup may never have either:
 // a missing path is an empty list. Storage that exists but can't be read
@@ -159,12 +175,7 @@ export async function listCertificates({ containerName, dataPath, adminUrl }, { 
         }
     }
 
-    const acmeDomains = new Set(results.filter(c => !c.isInternal).map(c => c.domain));
-    for (const cert of results) {
-        if (cert.isInternal && acmeDomains.has(cert.domain)) {
-            cert.status = 'superseded';
-        }
-    }
+    markSuperseded(results);
 
     for (const cert of results) {
         cert.deletable = DELETABLE_STATUSES.has(cert.status);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectManagedDomains, isManagedDomain } from '../src/certificates.js';
+import { collectManagedDomains, isManagedDomain, markSuperseded } from '../src/certificates.js';
 
 const site = (...hosts) => ({ match: [{ host: hosts }], handle: [] });
 
@@ -47,5 +47,34 @@ describe('isManagedDomain', () => {
         const managed = new Set(['*.example.com']);
         expect(isManagedDomain('wildcard_.example.com', managed)).toBe(true);
         expect(isManagedDomain('a.example.com', managed)).toBe(false);
+    });
+});
+
+describe('markSuperseded', () => {
+    const LETS_ENCRYPT = 'acme-v02.api.letsencrypt.org-directory';
+    const ZEROSSL = 'acme.zerossl.com-v2-dv90';
+    const STAGING = 'acme-staging-v02.api.letsencrypt.org-directory';
+    const cert = (issuerDir, status, domain = 'a.example.com') => ({ domain, issuerDir, status, isInternal: issuerDir === 'local' });
+    const statuses = (...certs) => {
+        markSuperseded(certs);
+        return certs.map(c => c.status);
+    };
+
+    it.each(['expired', 'expiring'])('supersedes an %s certificate another issuer replaced', status => {
+        expect(statuses(cert(LETS_ENCRYPT, status), cert(ZEROSSL, 'valid'))).toEqual(['superseded', 'valid']);
+    });
+
+    it('keeps a lapsing certificate nothing valid replaces', () => {
+        expect(statuses(cert(LETS_ENCRYPT, 'expired'), cert(ZEROSSL, 'expiring'))).toEqual(['expired', 'expiring']);
+        expect(statuses(cert(LETS_ENCRYPT, 'expired'), cert(ZEROSSL, 'valid', 'b.example.com'))).toEqual(['expired', 'valid']);
+        expect(statuses(cert(LETS_ENCRYPT, 'expiring'), cert(STAGING, 'valid'))).toEqual(['expiring', 'valid']);
+    });
+
+    it('keeps both certificates while both are valid', () => {
+        expect(statuses(cert(LETS_ENCRYPT, 'valid'), cert(ZEROSSL, 'valid'))).toEqual(['valid', 'valid']);
+    });
+
+    it('supersedes an internal certificate once the domain has an ACME one', () => {
+        expect(statuses(cert('local', 'valid'), cert(LETS_ENCRYPT, 'expired'))).toEqual(['superseded', 'expired']);
     });
 });
