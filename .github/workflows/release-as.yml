@@ -2,8 +2,9 @@ name: Release As
 
 # Pins the version the open release-please PR will cut. release-please only
 # honors a `Release-As:` footer on a commit in main, and main is protected, so
-# this opens a PR with an empty commit carrying that footer. Squash merges use
-# the commit messages as the body, so the footer survives the merge.
+# this opens a PR with an empty commit carrying that footer. A squash merge can
+# drop the commit message, so the PR description repeats it as a commit override,
+# which release-please reads from the merged PR instead.
 
 on:
   workflow_dispatch:
@@ -70,4 +71,10 @@ jobs:
 
           gh pr create --base main --head "$branch" \
             --title "chore: release as $VERSION" \
-            --body "Pins #$RELEASE_PR to \`$VERSION\` instead of the computed \`$computed\`. Once this merges, release-please regenerates #$RELEASE_PR from the \`Release-As: $VERSION\` footer."
+            --body "Pins #$RELEASE_PR to \`$VERSION\` instead of the computed \`$computed\`. Once this merges, release-please regenerates #$RELEASE_PR from the \`Release-As: $VERSION\` footer.
+
+          BEGIN_COMMIT_OVERRIDE
+          chore: release as $VERSION
+
+          Release-As: $VERSION
+          END_COMMIT_OVERRIDE"
