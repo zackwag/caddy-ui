@@ -1,4 +1,4 @@
-<!-- AUTO-GENERATED using .github/scripts/dockerhub-docs.mjs from README.md for release 3.12.6. Do not edit directly. -->
+<!-- AUTO-GENERATED using .github/scripts/dockerhub-docs.mjs from README.md for release 3.12.7. Do not edit directly. -->
 
 # caddy/ui — Backend
 
@@ -18,7 +18,7 @@ caddy/ui manages one or more [Caddy](https://caddyserver.com) servers through th
 - Route discovery across HTTP servers, including nested upstreams
 - Upstream pool health checks with TCP fallback, plus persisted upstream/route history (7-day default retention)
 - Notification providers and trigger controls with configurable debounce
-- Certificate expiry checks, orphan/superseded/expired certificate cleanup, and root CA download
+- Certificate expiry checks, orphaned/superseded certificate cleanup, and root CA download
 - Caddyfile snapshots on save, live SSE logs, and access-log configuration
 - Persistent server labels, route notes and UI settings
 - Administrator cookie sessions, CSRF protection and scoped read-only integration tokens
